@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coastal India Multi-Decadal Ocean Explorer (1950–2025)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --card-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #0284c7;
+      --primary-soft: rgba(2, 132, 199, 0.12);
+      --west: #0284c7;
+      --east: #ea580c;
+      --teal: #0d9488;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-alt: #1e293b;
+      --border: #273449;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-soft: rgba(56, 189, 248, 0.14);
+      --west: #38bdf8;
+      --east: #fb923c;
+      --teal: #2dd4bf;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1220px; margin: 0 auto; padding: 18px 16px 48px; }
+    .hero {
+      background: linear-gradient(135deg, rgba(2,132,199,0.14), rgba(13,148,136,0.10));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand h1 { margin: 0; font-size: 1.45rem; font-weight: 750; }
+    .brand p { margin: 4px 0 0; font-size: 0.9rem; color: var(--muted); }
+    .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .pill {
+      font-size: 0.74rem; font-weight: 600; padding: 3px 10px;
+      border-radius: 999px; background: var(--primary-soft); color: var(--primary);
+      border: 1px solid rgba(2,132,199,0.25);
+    }
+    .btn {
+      cursor: pointer; font-size: 0.85rem; font-weight: 600;
+      padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); transition: 0.15s;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { opacity: 0.92; color: #fff; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .tab-btn {
+      cursor: pointer; font-size: 0.9rem; font-weight: 600; padding: 9px 16px;
+      border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--muted);
+    }
+    .tab-btn.active { background: var(--card); color: var(--primary); border-color: var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .grid-controls {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px 16px; margin-bottom: 16px;
+    }
+    label.ctrl-lbl { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    select, input[type="text"] {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.88rem;
+    }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px; margin-bottom: 16px;
+    }
+    .kpi {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+    }
+    .kpi-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    .kpi-val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 0.78rem; color: var(--teal); margin-top: 2px; font-weight: 600; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 18px; margin-bottom: 16px;
+    }
+    .chart-hdr { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .chart-title { font-size: 1rem; font-weight: 700; }
+    .readout { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; color: var(--muted); }
+    canvas { width: 100%; display: block; border-radius: 8px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { background: var(--card-alt); font-weight: 650; position: sticky; top: 0; }
+    .tbl-wrap { max-height: 410px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1.35fr; gap: 16px; }
+    @media (max-width: 860px) { .two-col { grid-template-columns: 1fr; } }
+    .insight {
+      background: rgba(13,148,136,0.08); border-left: 4px solid var(--teal);
+      padding: 10px 14px; border-radius: 0 10px 10px 0; font-size: 0.88rem; margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Hero Header -->
+    <div class="hero">
+      <div class="brand">
+        <svg width="46" height="46" viewBox="0 0 40 40" fill="none">
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#0284c7"/><stop offset="100%" stop-color="#0d9488"/>
+            </linearGradient>
+          </defs>
+          <rect width="40" height="40" rx="10" fill="url(#g1)"/>
+          <path d="M8 23C11 20 14 20 17 23C20 26 23 26 26 23C28 21 30 21 32 22" stroke="white" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M8 29C11 26 14 26 17 29C20 32 23 32 26 29C28 27 30 27 32 28" stroke="rgba(255,255,255,0.75)" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="20" cy="13" r="4" fill="#fde047"/>
+        </svg>
+        <div>
+          <h1>Coastal India Multi-Decadal Ocean Explorer (1950–2025)</h1>
+          <p>76-year comparison of the <strong>West Coast (Arabian Sea)</strong> &amp; <strong>East Coast (Bay of Bengal)</strong> shelves (5–50 m depth) + 38 Coastal Stations</p>
+          <div class="pills">
+            <span class="pill">Copernicus Marine (CMEMS)</span>
+            <span class="pill">CMIP6 Models</span>
+            <span class="pill">Met Office EN4</span>
+            <span class="pill">ECMWF ERA5</span>
+            <span class="pill">MODIS / SeaWiFS</span>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="themeBtn" class="btn">🌓 Theme</button>
+        <a href="Coastal_India_Ocean_Averages_1950_2025_Standardized_CDF_Matched.xlsx" download class="btn btn-primary">📥 Standardized Excel</a>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="trends">📊 Shelf Trends (West vs East)</button>
+      <button class="tab-btn" data-tab="stations">📍 38 Coastal Stations (pH 1993–2025)</button>
+      <button class="tab-btn" data-tab="tables">📑 Full Data Table &amp; Downloads</button>
+      <button class="tab-btn" data-tab="methods">🔬 Methodology &amp; Citations</button>
+    </div>
+
+    <!-- TAB 1: SHELF TRENDS -->
+    <div id="tab-trends" class="panel active">
+      <div class="grid-controls">
+        <div>
+          <label class="ctrl-lbl">1. Category</label>
+          <select id="catSelect"></select>
+        </div>
+        <div>
+          <label class="ctrl-lbl">2. Oceanographic Variable</label>
+          <select id="paramSelect"></select>
+        </div>
+        <div>
+          <label class="ctrl-lbl">3. Time Period</label>
+          <select id="eraSelect">
+            <option value="all">Full 76 Years (1950–2025)</option>
+            <option value="hist">Historical Era (1950–2009)</option>
+            <option value="mod">Modern Observational (2010–2025)</option>
+          </select>
+        </div>
+        <div>
+          <label class="ctrl-lbl">4. Calibration Mode</label>
+          <select id="modeSelect">
+            <option value="std">Standardized (CDF Matched)</option>
+            <option value="raw">Raw Simulations</option>
+            <option value="dual">Dual Overlay (Compare Both)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="paramDesc" class="insight"></div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label"><span class="dot" style="background:var(--west)"></span>West Coast Mean</div>
+          <div id="kpiWest" class="kpi-val">—</div>
+          <div id="kpiWestSub" class="kpi-sub">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label"><span class="dot" style="background:var(--east)"></span>East Coast Mean</div>
+          <div id="kpiEast" class="kpi-val">—</div>
+          <div id="kpiEastSub" class="kpi-sub">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Shelf Contrast (West − East)</div>
+          <div id="kpiDiff" class="kpi-val">—</div>
+          <div id="kpiDiffSub" class="kpi-sub">—</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="chart-hdr">
+          <div id="mainChartTitle" class="chart-title">Time Series</div>
+          <div id="mainReadout" class="readout">Hover over chart for exact annual values</div>
+        </div>
+        <canvas id="mainCanvas" height="320"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="chart-hdr">
+          <div class="chart-title">Quick Snapshot: All 12 Standardized Parameters (1950–2025 Mean)</div>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Category</th><th>Parameter</th><th>Unit</th>
+                <th>West Coast Mean</th><th>East Coast Mean</th><th>Higher Basin</th>
+              </tr>
+            </thead>
+            <tbody id="snapshotBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: 38 STATIONS -->
+    <div id="tab-stations" class="panel">
+      <div class="insight">
+        <strong>38 East Coast Stations (1993–2025):</strong> 5–50 m depth-averaged ocean pH (total scale) extracted at the nearest valid CMEMS ocean grid cell from Tajpur (21.67°N) to Manapadu (8.33°N). Click any station row or select from the dropdown to inspect its annual curve.
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <div class="chart-hdr">
+            <div class="chart-title">East Coast Station Map (Mean pH)</div>
+            <div id="mapHover" class="readout">Click a station point</div>
+          </div>
+          <canvas id="stationMapCanvas" height="430"></canvas>
+        </div>
+        <div class="card">
+          <div class="chart-hdr">
+            <div class="chart-title">Station Annual pH Trajectory (1993–2025)</div>
+            <select id="stationSelect" style="width:auto; min-width:190px;"></select>
+          </div>
+          <canvas id="stationLineCanvas" height="230"></canvas>
+          <div id="stationStats" class="readout" style="margin-top:10px;"></div>
+          <div style="margin-top:14px;">
+            <a href="East_Coast_Stations_pH_1993_2025.xlsx" download class="btn btn-primary">📥 Download 38 Stations Excel (.xlsx)</a>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="chart-hdr">
+          <div class="chart-title">All 38 Stations Summary</div>
+          <input id="stationSearch" type="text" placeholder="Filter station name..." style="max-width:240px;" />
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th><th>Station Name</th><th>Lat (°N)</th><th>Lon (°E)</th>
+                <th>Mean pH</th><th>Min pH</th><th>Max pH</th>
+              </tr>
+            </thead>
+            <tbody id="stationTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: DATA TABLES & DOWNLOADS -->
+    <div id="tab-tables" class="panel">
+      <div class="card">
+        <div class="chart-hdr">
+          <div class="chart-title">Download Complete Datasets</div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <a href="Coastal_India_Ocean_Averages_1950_2025_Standardized_CDF_Matched.xlsx" download class="btn btn-primary">📥 Standardized Excel (24 Params)</a>
+            <a href="Coastal_India_Ocean_Averages_1950_2025.xlsx" download class="btn">📥 Raw Excel (24 Params)</a>
+            <a href="East_Coast_Stations_pH_1993_2025.xlsx" download class="btn">📥 38 Stations pH Excel</a>
+            <button id="csvBtn" class="btn">📄 Export Active View (.csv)</button>
+          </div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <select id="tblSource" style="max-width:250px;">
+            <option value="std">Standardized (CDF Matched)</option>
+            <option value="raw">Raw Historical Simulations</option>
+          </select>
+          <select id="tblCat" style="max-width:250px;">
+            <option value="ALL">All 24 Parameters</option>
+            <option value="Physics">Physics (4)</option>
+            <option value="Biology">Biology (2)</option>
+            <option value="Acidity">Acidity / pH (2)</option>
+            <option value="Photic Optics">Photic Optics (8)</option>
+            <option value="Energy">Physical Energy (8)</option>
+          </select>
+        </div>
+        <div class="tbl-wrap">
+          <table id="fullTable">
+            <thead id="fullHead"></thead>
+            <tbody id="fullBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: METHODOLOGY -->
+    <div id="tab-methods" class="panel">
+      <div class="card">
+        <h3 style="margin-top:0;">Methodology &amp; Scientific Background</h3>
+        <p><strong>1. Coastal Shelf Trimming:</strong> Spatial averages are strictly confined to piecewise coastal shelf polygons (~100–150 km from shore) along the Arabian Sea (West Coast) and Bay of Bengal (East Coast) to preserve nearshore upwelling, freshwater plumes, and wave dynamics (Gupta et al., 2020; Chattopadhyay et al., 2021).</p>
+        <p><strong>2. Vertical Layer-Thickness Weighting (5–50 m):</strong> Subsurface variables (Temperature, Salinity, NPP, pH, Current KE) are integrated across the 14 non-uniform NEMO depth levels between 5 m and 50 m using exact Voronoi layer thicknesses summing to 45.0 m (Kumar et al., 2006; Chaitanya et al., 2015).</p>
+        <p><strong>3. Photic Zone Optics &amp; Mechanical Energy:</strong> Surface PAR, Kd490, Morel et al. (2007) euphotic depth (<code>Zeu ≈ 4.605 / K_PAR</code>), 5–50 m stratum PAR, altimetric EKE, surface wind stress, and coastal wave energy flux (<code>P_wave ≈ 0.4903 H_s² T_e</code>) capture light limitation and benthic hydrodynamic disturbance (Sivadas &amp; Ingole, 2016; Mondal et al., 2021a).</p>
+        <p><strong>4. Quantile Delta Mapping (CDF Matching):</strong> Historical model runs (1950–2009) are standardized against the modern observational baseline (2010–2025) to eliminate resolution step-jumps while maintaining rank correlation (<code>ρ ≥ 0.99</code>) and secular acidification trends.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="site_data.js"></script>
+  <script>
+    const D = window.OCEAN_DATA;
+    const cats = [...new Set(D.params.map(p => p.category))];
+    const catSelect = document.getElementById("catSelect");
+    const paramSelect = document.getElementById("paramSelect");
+    const eraSelect = document.getElementById("eraSelect");
+    const modeSelect = document.getElementById("modeSelect");
+
+    // Theme toggle
+    document.getElementById("themeBtn").onclick = () => {
+      const cur = document.documentElement.getAttribute("data-theme");
+      document.documentElement.setAttribute("data-theme", cur === "dark" ? "light" : "dark");
+      drawMainChart();
+      drawStationMap();
+      drawStationLine();
+    };
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+        if (btn.dataset.tab === "stations") { drawStationMap(); drawStationLine(); }
+        if (btn.dataset.tab === "trends") drawMainChart();
+      };
+    });
+
+    // Populate Category & Param selects
+    cats.forEach(c => {
+      const o = document.createElement("option");
+      o.value = c; o.textContent = c;
+      catSelect.appendChild(o);
+    });
+    function populateParams() {
+      const cat = catSelect.value;
+      paramSelect.innerHTML = "";
+      D.params.filter(p => p.category === cat).forEach(p => {
+        const o = document.createElement("option");
+        o.value = p.name; o.textContent = p.name;
+        paramSelect.appendChild(o);
+      });
+    }
+    catSelect.onchange = () => { populateParams(); drawMainChart(); };
+    paramSelect.onchange = drawMainChart;
+    eraSelect.onchange = drawMainChart;
+    modeSelect.onchange = drawMainChart;
+    populateParams();
+
+    // Populate Quick Snapshot
+    const snapBody = document.getElementById("snapshotBody");
+    D.params.forEach(p => {
+      const wAvg = p.std_west.reduce((a,b)=>a+b,0) / p.std_west.length;
+      const eAvg = p.std_east.reduce((a,b)=>a+b,0) / p.std_east.length;
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${p.category}</td><td><strong>${p.name}</strong></td><td>${p.unit}</td>
+        <td>${wAvg.toFixed(p.dec)}</td><td>${eAvg.toFixed(p.dec)}</td>
+        <td>${wAvg > eAvg ? "West Coast" : "East Coast"}</td>`;
+      snapBody.appendChild(tr);
+    });
+
+    function linSlopePerDecade(yrs, vals) {
+      const n = yrs.length;
+      const mx = yrs.reduce((a,b)=>a+b,0)/n, my = vals.reduce((a,b)=>a+b,0)/n;
+      let num = 0, den = 0;
+      for (let i=0;i<n;i++){ num += (yrs[i]-mx)*(vals[i]-my); den += (yrs[i]-mx)**2; }
+      return den ? (num/den)*10 : 0;
+    }
+
+    let mainHover = -1;
+    function getEraRange() {
+      if (eraSelect.value === "hist") return [0, 59];
+      if (eraSelect.value === "mod") return [60, D.years.length - 1];
+      return [0, D.years.length - 1];
+    }
+
+    function drawMainChart() {
+      const p = D.params.find(x => x.name === paramSelect.value) || D.params[0];
+      const [i0, i1] = getEraRange();
+      const yrs = D.years.slice(i0, i1 + 1);
+      const mode = modeSelect.value;
+      const wArr = (mode === "raw" ? p.raw_west : p.std_west).slice(i0, i1 + 1);
+      const eArr = (mode === "raw" ? p.raw_east : p.std_east).slice(i0, i1 + 1);
+      const wRaw = p.raw_west.slice(i0, i1 + 1);
+      const eRaw = p.raw_east.slice(i0, i1 + 1);
+
+      const wAvg = wArr.reduce((a,b)=>a+b,0)/wArr.length;
+      const eAvg = eArr.reduce((a,b)=>a+b,0)/eArr.length;
+      const wSlope = linSlopePerDecade(yrs, wArr);
+      const eSlope = linSlopePerDecade(yrs, eArr);
+
+      document.getElementById("paramDesc").innerHTML = `<strong>${p.category} — ${p.name}:</strong> ${p.desc}`;
+      document.getElementById("kpiWest").textContent = `${wAvg.toFixed(p.dec)} ${p.unit}`;
+      document.getElementById("kpiWestSub").textContent = `${wSlope >= 0 ? "+" : ""}${wSlope.toFixed(p.dec)} / decade`;
+      document.getElementById("kpiEast").textContent = `${eAvg.toFixed(p.dec)} ${p.unit}`;
+      document.getElementById("kpiEastSub").textContent = `${eSlope >= 0 ? "+" : ""}${eSlope.toFixed(p.dec)} / decade`;
+      const diff = wAvg - eAvg;
+      document.getElementById("kpiDiff").textContent = `${diff >= 0 ? "+" : ""}${diff.toFixed(p.dec)} ${p.unit}`;
+      document.getElementById("kpiDiffSub").textContent = diff >= 0 ? "Higher on West Coast" : "Higher on East Coast";
+      document.getElementById("mainChartTitle").textContent = `${p.name} (${p.unit}) • ${yrs[0]}–${yrs[yrs.length-1]}`;
+
+      const canvas = document.getElementById("mainCanvas");
+      const ctx = canvas.getContext("2d");
+      const cs = getComputedStyle(document.documentElement);
+      const cBorder = cs.getPropertyValue("--border").trim();
+      const cMuted = cs.getPropertyValue("--muted").trim();
+      const cText = cs.getPropertyValue("--text").trim();
+      const cWest = cs.getPropertyValue("--west").trim();
+      const cEast = cs.getPropertyValue("--east").trim();
+
+      const dpr = window.devicePixelRatio || 1;
+      const W = Math.max(300, canvas.getBoundingClientRect().width || 700);
+      const H = 320;
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      const pad = { l: 62, r: 20, t: 20, b: 30 };
+      const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+      let all = wArr.concat(eArr);
+      if (mode === "dual") all = all.concat(wRaw, eRaw);
+      let yMin = Math.min(...all), yMax = Math.max(...all);
+      const sp = (yMax - yMin) || 1;
+      yMin -= sp * 0.1; yMax += sp * 0.1;
+
+      const xPos = i => pad.l + (i / Math.max(1, yrs.length - 1)) * cw;
+      const yPos = v => pad.t + ch - ((v - yMin) / (yMax - yMin)) * ch;
+
+      ctx.font = "12px sans-serif";
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      for (let g = 0; g <= 4; g++) {
+        const val = yMin + (g/4)*(yMax-yMin), y = yPos(val);
+        ctx.strokeStyle = cBorder; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+        ctx.fillStyle = cMuted; ctx.fillText(val.toFixed(p.dec > 2 ? 3 : 1), pad.l - 8, y);
+      }
+
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      const step = Math.max(1, Math.floor(yrs.length / 8));
+      for (let i = 0; i < yrs.length; i += step) {
+        ctx.fillStyle = cMuted; ctx.fillText(yrs[i], xPos(i), H - pad.b + 8);
+      }
+
+      function strokeLine(arr, color, dashed=false) {
+        ctx.save();
+        ctx.strokeStyle = color; ctx.lineWidth = dashed ? 1.5 : 2.5;
+        if (dashed) ctx.setLineDash([5,4]);
+        ctx.beginPath();
+        arr.forEach((v, idx) => idx === 0 ? ctx.moveTo(xPos(idx), yPos(v)) : ctx.lineTo(xPos(idx), yPos(v)));
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (mode === "dual") {
+        strokeLine(wRaw, cWest, true);
+        strokeLine(eRaw, cEast, true);
+      }
+      strokeLine(wArr, cWest, false);
+      strokeLine(eArr, cEast, false);
+
+      if (mainHover >= 0 && mainHover < yrs.length) {
+        const hx = xPos(mainHover);
+        ctx.strokeStyle = cText; ctx.globalAlpha = 0.35; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, H - pad.b); ctx.stroke();
+        ctx.globalAlpha = 1;
+        [[wArr[mainHover], cWest], [eArr[mainHover], cEast]].forEach(([v, col]) => {
+          ctx.fillStyle = col; ctx.beginPath(); ctx.arc(hx, yPos(v), 4.5, 0, Math.PI*2); ctx.fill();
+        });
+        document.getElementById("mainReadout").textContent =
+          `${yrs[mainHover]}: West = ${wArr[mainHover].toFixed(p.dec)} | East = ${eArr[mainHover].toFixed(p.dec)} ${p.unit}`;
+      }
+    }
+
+    const mainCanvas = document.getElementById("mainCanvas");
+    mainCanvas.addEventListener("mousemove", e => {
+      const rect = mainCanvas.getBoundingClientRect();
+      const [i0, i1] = getEraRange();
+      const cnt = i1 - i0 + 1;
+      const rel = (e.clientX - rect.left - 62) / Math.max(1, rect.width - 82);
+      mainHover = Math.max(0, Math.min(cnt - 1, Math.round(rel * (cnt - 1))));
+      drawMainChart();
+    });
+    mainCanvas.addEventListener("mouseleave", () => { mainHover = -1; drawMainChart(); });
+
+    // TAB 2: 38 STATIONS
+    const stationSelect = document.getElementById("stationSelect");
+    const stationTableBody = document.getElementById("stationTableBody");
+    D.stations.forEach(s => {
+      const o = document.createElement("option");
+      o.value = s.id; o.textContent = `${s.id}. ${s.name} (${s.mean_ph.toFixed(4)})`;
+      stationSelect.appendChild(o);
+    });
+    stationSelect.onchange = () => { drawStationMap(); drawStationLine(); };
+
+    function renderStationTable(filter="") {
+      stationTableBody.innerHTML = "";
+      D.stations.filter(s => s.name.toLowerCase().includes(filter.toLowerCase())).forEach(s => {
+        const tr = document.createElement("tr");
+        tr.style.cursor = "pointer";
+        tr.innerHTML = `<td>${s.id}</td><td><strong>${s.name}</strong></td><td>${s.lat.toFixed(4)}</td><td>${s.lon.toFixed(4)}</td>
+          <td>${s.mean_ph.toFixed(4)}</td><td>${s.min_ph.toFixed(4)}</td><td>${s.max_ph.toFixed(4)}</td>`;
+        tr.onclick = () => { stationSelect.value = s.id; drawStationMap(); drawStationLine(); };
+        stationTableBody.appendChild(tr);
+      });
+    }
+    document.getElementById("stationSearch").oninput = e => renderStationTable(e.target.value);
+    renderStationTable();
+
+    function drawStationMap() {
+      const canvas = document.getElementById("stationMapCanvas");
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width) return;
+      const dpr = window.devicePixelRatio || 1;
+      const W = rect.width, H = 430;
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const cs = getComputedStyle(document.documentElement);
+      const cBorder = cs.getPropertyValue("--border").trim();
+      const cMuted = cs.getPropertyValue("--muted").trim();
+      const cText = cs.getPropertyValue("--text").trim();
+
+      ctx.clearRect(0, 0, W, H);
+      const pad = { l: 46, r: 18, t: 18, b: 30 };
+      const minLon = 77.0, maxLon = 88.5, minLat = 7.8, maxLat = 22.3;
+      const xOf = lon => pad.l + ((lon - minLon) / (maxLon - minLon)) * (W - pad.l - pad.r);
+      const yOf = lat => pad.t + (1 - (lat - minLat) / (maxLat - minLat)) * (H - pad.t - pad.b);
+
+      ctx.strokeStyle = cBorder; ctx.lineWidth = 1; ctx.font = "11px sans-serif"; ctx.fillStyle = cMuted;
+      [10, 14, 18, 22].forEach(lat => {
+        const y = yOf(lat);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+        ctx.textAlign = "right"; ctx.fillText(lat + "°N", pad.l - 6, y + 4);
+      });
+      [78, 81, 84, 87].forEach(lon => {
+        const x = xOf(lon);
+        ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, H - pad.b); ctx.stroke();
+        ctx.textAlign = "center"; ctx.fillText(lon + "°E", x, H - 12);
+      });
+
+      const phMin = 8.015, phMax = 8.125;
+      const selId = Number(stationSelect.value);
+      D.stations.forEach(s => {
+        const x = xOf(s.lon), y = yOf(s.lat);
+        const t = Math.max(0, Math.min(1, (s.mean_ph - phMin) / (phMax - phMin)));
+        const r = Math.round(234 * (1 - t) + 13 * t);
+        const g = Math.round(88 * (1 - t) + 148 * t);
+        const b = Math.round(12 * (1 - t) + 136 * t);
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.beginPath(); ctx.arc(x, y, s.id === selId ? 8 : 5.5, 0, Math.PI * 2); ctx.fill();
+        if (s.id === selId) {
+          ctx.strokeStyle = cText; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = cText; ctx.font = "bold 12px sans-serif"; ctx.textAlign = "left";
+          ctx.fillText(s.name, x + 10, y + 4);
+        }
+      });
+    }
+
+    document.getElementById("stationMapCanvas").addEventListener("click", e => {
+      const canvas = e.currentTarget;
+      const rect = canvas.getBoundingClientRect();
+      const W = rect.width, H = 430;
+      const pad = { l: 46, r: 18, t: 18, b: 30 };
+      const minLon = 77.0, maxLon = 88.5, minLat = 7.8, maxLat = 22.3;
+      const xOf = lon => pad.l + ((lon - minLon) / (maxLon - minLon)) * (W - pad.l - pad.r);
+      const yOf = lat => pad.t + (1 - (lat - minLat) / (maxLat - minLat)) * (H - pad.t - pad.b);
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      let best = null, bestD = 999999;
+      D.stations.forEach(s => {
+        const d = (xOf(s.lon) - mx)**2 + (yOf(s.lat) - my)**2;
+        if (d < bestD) { bestD = d; best = s; }
+      });
+      if (best && bestD < 400) {
+        stationSelect.value = best.id;
+        drawStationMap(); drawStationLine();
+      }
+    });
+
+    function drawStationLine() {
+      const canvas = document.getElementById("stationLineCanvas");
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width) return;
+      const s = D.stations.find(x => x.id === Number(stationSelect.value)) || D.stations[0];
+      const yrs = D.station_years, arr = s.series;
+      document.getElementById("stationStats").textContent =
+        `${s.name} (${s.lat.toFixed(2)}°N, ${s.lon.toFixed(2)}°E) • Mean: ${s.mean_ph.toFixed(4)} | Min: ${s.min_ph.toFixed(4)} | Max: ${s.max_ph.toFixed(4)}`;
+
+      const dpr = window.devicePixelRatio || 1;
+      const W = rect.width, H = 230;
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const cs = getComputedStyle(document.documentElement);
+      const cBorder = cs.getPropertyValue("--border").trim();
+      const cMuted = cs.getPropertyValue("--muted").trim();
+      const cTeal = cs.getPropertyValue("--teal").trim();
+
+      const pad = { l: 54, r: 16, t: 16, b: 26 };
+      const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+      let yMin = Math.min(...arr) - 0.01, yMax = Math.max(...arr) + 0.01;
+      const xPos = i => pad.l + (i / (yrs.length - 1)) * cw;
+      const yPos = v => pad.t + ch - ((v - yMin) / (yMax - yMin)) * ch;
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.font = "11px sans-serif";
+      for (let g = 0; g <= 3; g++) {
+        const val = yMin + (g/3)*(yMax-yMin), y = yPos(val);
+        ctx.strokeStyle = cBorder; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W-pad.r, y); ctx.stroke();
+        ctx.fillStyle = cMuted; ctx.textAlign = "right"; ctx.fillText(val.toFixed(3), pad.l - 6, y + 4);
+      }
+      ctx.textAlign = "center";
+      for (let i = 0; i < yrs.length; i += 6) {
+        ctx.fillStyle = cMuted; ctx.fillText(yrs[i], xPos(i), H - 8);
+      }
+      ctx.strokeStyle = cTeal; ctx.lineWidth = 2.4; ctx.beginPath();
+      arr.forEach((v, i) => i === 0 ? ctx.moveTo(xPos(i), yPos(v)) : ctx.lineTo(xPos(i), yPos(v)));
+      ctx.stroke();
+    }
+
+    // TAB 3: FULL DATA TABLE
+    const tblSource = document.getElementById("tblSource");
+    const tblCat = document.getElementById("tblCat");
+    function renderFullTable() {
+      const isRaw = tblSource.value === "raw";
+      const cat = tblCat.value;
+      const activeParams = cat === "ALL" ? D.params : D.params.filter(p => p.category === cat);
+      const head = document.getElementById("fullHead");
+      const body = document.getElementById("fullBody");
+      let hHtml = "<tr><th>Year</th>";
+      activeParams.forEach(p => { hHtml += `<th>West ${p.name}</th><th>East ${p.name}</th>`; });
+      hHtml += "</tr>";
+      head.innerHTML = hHtml;
+
+      let bHtml = "";
+      D.years.forEach((yr, idx) => {
+        bHtml += `<tr><td><strong>${yr}</strong></td>`;
+        activeParams.forEach(p => {
+          const w = (isRaw ? p.raw_west : p.std_west)[idx].toFixed(p.dec);
+          const e = (isRaw ? p.raw_east : p.std_east)[idx].toFixed(p.dec);
+          bHtml += `<td>${w}</td><td>${e}</td>`;
+        });
+        bHtml += "</tr>";
+      });
+      body.innerHTML = bHtml;
+    }
+    tblSource.onchange = renderFullTable;
+    tblCat.onchange = renderFullTable;
+    renderFullTable();
+
+    document.getElementById("csvBtn").onclick = () => {
+      const isRaw = tblSource.value === "raw";
+      const cat = tblCat.value;
+      const activeParams = cat === "ALL" ? D.params : D.params.filter(p => p.category === cat);
+      const headers = ["Year"];
+      activeParams.forEach(p => { headers.push(`West Coast - ${p.name} (${p.unit})`, `East Coast - ${p.name} (${p.unit})`); });
+      const lines = [headers.join(",")];
+      D.years.forEach((yr, idx) => {
+        const row = [yr];
+        activeParams.forEach(p => {
+          row.push((isRaw ? p.raw_west : p.std_west)[idx].toFixed(p.dec), (isRaw ? p.raw_east : p.std_east)[idx].toFixed(p.dec));
+        });
+        lines.push(row.join(","));
+      });
+      const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `Coastal_India_Ocean_${cat}_${tblSource.value}.csv`;
+      a.click();
+    };
+
+    window.addEventListener("resize", () => { drawMainChart(); drawStationMap(); drawStationLine(); });
+    drawMainChart();
+  </script>
+</body>
+</html>

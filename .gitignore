@@ -1,0 +1,16 @@
+# Large raw/temp NetCDF & archive files (>100 MB GitHub limit or intermediate test files)
+wod_osd_1965.nc
+wod_osd_pre1900.nc
+copernicus_reanalysis.nc
+test_phy_so_2024_2025.nc
+test_phy_thetao_2024_2025.nc
+test_oras5.zip
+*.yh58csz1
+
+# Temporary / cache / agent artifacts
+.agents/
+.pytest_cache/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
