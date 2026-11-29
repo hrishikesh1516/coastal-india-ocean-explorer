@@ -1369,6 +1369,97 @@
     }
   }
 
+  let timelineTimer = null;
+
+  function syncTimelineUI(yr) {
+    const slider = document.getElementById("timelineSlider");
+    const badge = document.getElementById("timelineYearBadge");
+    const yearEl = document.getElementById("lookupYear");
+    if (slider && Number(slider.value) !== yr) slider.value = String(yr);
+    if (badge) badge.textContent = String(yr);
+    if (yearEl && Number(yearEl.value) !== yr) yearEl.value = String(yr);
+  }
+
+  function setTimelineYear(newYear) {
+    const min = 1950;
+    const max = 2025;
+    const yr = Math.max(min, Math.min(max, Number(newYear) || min));
+    uiState.year = yr;
+    uiState.mode = "single";
+    updateModeButtons();
+    syncTimelineUI(yr);
+    if (uiState.lastResult) renderResultRows();
+    drawLookupMap();
+  }
+
+  function toggleTimelinePlay() {
+    const playBtn = document.getElementById("timelinePlayBtn");
+    if (timelineTimer) {
+      clearInterval(timelineTimer);
+      timelineTimer = null;
+      if (playBtn) {
+        playBtn.classList.remove("active");
+        playBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+        playBtn.setAttribute("aria-label", "Play annual animation");
+        playBtn.setAttribute("title", "Play 1950–2025 time-series");
+      }
+    } else {
+      if (playBtn) {
+        playBtn.classList.add("active");
+        playBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+        playBtn.setAttribute("aria-label", "Pause annual animation");
+        playBtn.setAttribute("title", "Pause animation");
+      }
+      timelineTimer = setInterval(() => {
+        let yr = Number(uiState.year) || 1950;
+        if (yr >= 2025) {
+          yr = 1950;
+        } else {
+          yr += 1;
+        }
+        setTimelineYear(yr);
+      }, 400);
+    }
+  }
+
+  function bindTimelineControls() {
+    const playBtn = document.getElementById("timelinePlayBtn");
+    const slider = document.getElementById("timelineSlider");
+    const prevBtn = document.getElementById("timelinePrevBtn");
+    const nextBtn = document.getElementById("timelineNextBtn");
+
+    if (slider) {
+      slider.addEventListener("input", (e) => {
+        setTimelineYear(Number(e.target.value));
+      });
+      slider.addEventListener("change", (e) => {
+        setTimelineYear(Number(e.target.value));
+      });
+    }
+
+    if (playBtn) {
+      playBtn.addEventListener("click", () => {
+        toggleTimelinePlay();
+      });
+    }
+
+    if (prevBtn) {
+      prevBtn.addEventListener("click", () => {
+        if (timelineTimer) toggleTimelinePlay();
+        setTimelineYear((Number(uiState.year) || 2025) - 1);
+      });
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener("click", () => {
+        if (timelineTimer) toggleTimelinePlay();
+        setTimelineYear((Number(uiState.year) || 2025) + 1);
+      });
+    }
+
+    syncTimelineUI(uiState.year);
+  }
+
   function populateYearDropdown(allYears) {
     const sel = document.getElementById("lookupYear") || document.querySelector('[data-testid="lookup-year"]');
     if (!sel) return;
@@ -1391,6 +1482,7 @@
     } else {
       sel.value = String(uiState.year);
     }
+    syncTimelineUI(uiState.year);
   }
 
   function bindPresetChip(btn) {
@@ -1934,6 +2026,7 @@
         uiState.mode = "single";
         if (yearEl) uiState.year = Number(yearEl.value) || 2025;
         updateModeButtons();
+        syncTimelineUI(uiState.year);
         if (uiState.lastResult) {
           renderResultRows();
           drawLookupMap();
@@ -1948,6 +2041,7 @@
         uiState.year = Number(yearEl.value) || 2025;
         uiState.mode = "single";
         updateModeButtons();
+        syncTimelineUI(uiState.year);
         if (uiState.lastResult) {
           renderResultRows();
           drawLookupMap();
@@ -1988,6 +2082,11 @@
 
     bindMapInteractions();
     bindSparkInteractions();
+    bindTimelineControls();
+
+    CoastalLookupAPI.setTimelineYear = setTimelineYear;
+    CoastalLookupAPI.toggleTimelinePlay = toggleTimelinePlay;
+    CoastalLookupAPI.syncTimelineUI = syncTimelineUI;
 
     window.addEventListener("themechange", () => {
       drawLookupMap();
