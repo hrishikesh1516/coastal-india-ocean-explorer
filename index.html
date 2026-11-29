@@ -249,13 +249,13 @@
         </svg>
         <div>
           <h1>Coastal India Multi-Decadal Ocean Explorer (1950–2025)</h1>
-          <p>76-year comparison of the <strong>West Coast (Arabian Sea)</strong> &amp; <strong>East Coast (Bay of Bengal)</strong> shelves (5–50 m depth) + 38 Coastal Stations</p>
+          <p>Interactive <strong>India Ocean Heatmap</strong>, <strong>Lat/Long Lookup</strong> (14 unified parameters incl. Wave Energy &amp; Optics), and <strong>38 Coastal Stations</strong></p>
           <div class="pills">
             <span class="pill">Copernicus Marine (CMEMS)</span>
-            <span class="pill">CMIP6 Models</span>
-            <span class="pill">Met Office EN4</span>
-            <span class="pill">ECMWF ERA5</span>
-            <span class="pill">MODIS / SeaWiFS</span>
+            <span class="pill">Biotic-Abiotic (NO₃/PO₄)</span>
+            <span class="pill">CMIP6 + Met Office EN4</span>
+            <span class="pill">ERA5 Wave &amp; Wind Energy</span>
+            <span class="pill">MODIS / Morel Optics</span>
           </div>
         </div>
       </div>
@@ -267,15 +267,15 @@
 
     <!-- Navigation Tabs -->
     <div class="tabs">
-      <button class="tab-btn active" data-tab="trends">📊 Shelf Trends (West vs East)</button>
-      <button class="tab-btn" data-tab="lookup">🧭 Coordinate Lookup &amp; Map</button>
-      <button class="tab-btn" data-tab="stations">📍 38 Coastal Stations (pH 1993–2025)</button>
-      <button class="tab-btn" data-tab="tables">📑 Full Data Table &amp; Downloads</button>
-      <button class="tab-btn" data-tab="methods">🔬 Methodology &amp; Citations</button>
+      <button class="tab-btn active" data-tab="lookup">🗺️ India Heatmap &amp; Lookup</button>
+      <button class="tab-btn" data-tab="trends">📊 West vs East Shelf Trends</button>
+      <button class="tab-btn" data-tab="stations">📍 38 Coastal Stations (pH)</button>
+      <button class="tab-btn" data-tab="tables">📑 Data Tables &amp; Downloads</button>
+      <button class="tab-btn" data-tab="methods">🔬 Methodology</button>
     </div>
 
     <!-- TAB 1: SHELF TRENDS -->
-    <div id="tab-trends" class="panel active">
+    <div id="tab-trends" class="panel">
       <div class="grid-controls">
         <div>
           <label class="ctrl-lbl">1. Category</label>
@@ -439,8 +439,8 @@
       </div>
     </div>
 
-    <!-- TAB 5: COORDINATE LOOKUP & MAP -->
-    <div id="tab-lookup" class="panel">
+    <!-- TAB 5 (DEFAULT): INDIA HEATMAP & COORDINATE LOOKUP -->
+    <div id="tab-lookup" class="panel active">
       <div class="card">
         <form id="lookupForm" class="lookup-form-grid" novalidate>
           <div>
@@ -507,36 +507,62 @@
 
       <div class="two-col">
         <div class="card">
-          <div class="lookup-map-toolbar">
-            <div class="chart-title">Interactive Coastal India Map</div>
-            <div class="lookup-map-actions">
+          <div class="lookup-map-toolbar" style="margin-bottom:8px;">
+            <div style="flex:1; min-width:190px;">
+              <label class="ctrl-lbl" for="heatmapParamSelect" style="margin-bottom:3px;">India Spatial Heatmap Layer</label>
+              <select id="heatmapParamSelect" data-testid="heatmap-param-select"></select>
+            </div>
+            <div class="lookup-map-actions" style="align-self:end;">
               <span id="lookupMapZoomReadout" class="readout mono-num">1.0×</span>
               <button id="lookupZoomIn" type="button" class="btn btn-sm" aria-label="Zoom in">+</button>
               <button id="lookupZoomOut" type="button" class="btn btn-sm" aria-label="Zoom out">−</button>
-              <button id="lookupMapReset" data-testid="lookup-map-reset" type="button" class="btn btn-sm">Reset View</button>
+              <button id="lookupMapReset" data-testid="lookup-map-reset" type="button" class="btn btn-sm">Reset</button>
               <label class="lookup-grid-toggle">
-                <input id="lookupGridToggle" type="checkbox" checked />
-                Ocean Grid
+                <input id="lookupHeatmapToggle" type="checkbox" checked />
+                Heatmap
+              </label>
+              <label class="lookup-grid-toggle">
+                <input id="lookupGridToggle" type="checkbox" />
+                Grid
               </label>
             </div>
           </div>
           <div class="lookup-map-wrap">
             <canvas id="lookupMapCanvas" data-testid="lookup-map" height="440"></canvas>
           </div>
+          <div style="margin-top:8px; padding:6px 10px; border:1px solid var(--border); border-radius:8px; background:var(--card-alt);">
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.78rem; margin-bottom:4px;">
+              <span id="lookupHeatmapTitle" style="font-weight:600;">Loading spatial heatmap...</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; font-size:0.75rem;" class="mono-num">
+              <span id="lookupHeatmapMin">—</span>
+              <div id="lookupHeatmapBar" style="flex:1; height:10px; border-radius:999px; border:1px solid var(--border);"></div>
+              <span id="lookupHeatmapMax">—</span>
+            </div>
+          </div>
           <div class="lookup-map-footer">
             <div class="lookup-legend">
               <span class="lookup-legend-item"><span class="dot" style="background:var(--east)"></span>Entered</span>
               <span class="lookup-legend-item"><span class="dot" style="background:var(--teal)"></span>Snapped Ocean</span>
             </div>
-            <div id="lookupMapCursor" class="readout mono-num">Click ocean or coast to query</div>
+            <div id="lookupMapCursor" class="readout mono-num">Hover heatmap or click to query</div>
           </div>
         </div>
 
         <div>
           <div class="card">
-            <div class="chart-hdr">
-              <div class="chart-title">Gridded Environmental Parameters (11 Variables)</div>
-              <div class="readout">Click any row for trajectory</div>
+            <div class="chart-hdr" style="margin-bottom:8px;">
+              <div class="chart-title">Unified Environmental Parameters (14 Variables)</div>
+              <div class="readout">Click any row for heatmap &amp; trajectory</div>
+            </div>
+            <div id="lookupCatPills" class="lookup-presets-wrap" style="margin-top:0; margin-bottom:10px;">
+              <button type="button" class="lookup-chip active" data-cat="ALL">All (14)</button>
+              <button type="button" class="lookup-chip" data-cat="Physics">Physics</button>
+              <button type="button" class="lookup-chip" data-cat="Biology">NPP</button>
+              <button type="button" class="lookup-chip" data-cat="Acidity">pH</button>
+              <button type="button" class="lookup-chip" data-cat="Biogeochemistry">NO₃ / PO₄</button>
+              <button type="button" class="lookup-chip" data-cat="Physical Energy">Wave &amp; Energy</button>
+              <button type="button" class="lookup-chip" data-cat="Photic Optics">Sunlight / Optics</button>
             </div>
             <div id="lookupResults" data-testid="lookup-results" class="tbl-wrap" style="max-height:460px;">
               <table class="lookup-table">

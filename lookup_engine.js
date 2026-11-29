@@ -326,6 +326,11 @@
   const coordsPromises = Object.create(null);
   const coordsData = Object.create(null);
   const tilePromises = Object.create(null);
+  let heatmapGridPromise = null;
+  let heatmapGridData = null;
+  const heatmapPromises = Object.create(null);
+  const heatmapCache = Object.create(null);
+  let offscreenHeatmap = null;
 
   let querySeq = 0;
   let initialized = false;
@@ -334,10 +339,124 @@
   const uiState = {
     mode: "mean", // "mean" | "single"
     year: 2025,
-    activeSparkParam: "thetao",
+    activeSparkParam: "temperature",
+    activeHeatmapParam: "temperature",
+    activeCategory: "ALL",
     lastResult: null,
-    showGrid: true,
+    showGrid: false,
+    showHeatmap: true,
   };
+
+  // Scientific multi-stop colormaps matching Biotic-Abiotic (plasma, viridis, cividis, magma, turbo, ocean)
+  const CMAPS = {
+    plasma: [[13,8,135],[126,3,168],[204,71,120],[248,149,64],[240,249,33]],
+    viridis: [[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]],
+    cividis: [[0,32,76],[65,77,107],[124,123,120],[189,175,111],[253,234,69]],
+    magma: [[0,0,4],[81,18,124],[183,55,121],[252,137,97],[252,253,191]],
+    turbo: [[48,18,59],[40,188,235],[164,252,60],[251,126,33],[122,4,3]],
+    ocean: [[3,20,48],[10,82,138],[14,158,167],[97,212,175],[225,249,215]],
+  };
+
+  function sampleCmap(cmapName, t) {
+    const stops = CMAPS[cmapName] || CMAPS.viridis;
+    const cl = Math.max(0, Math.min(1, t));
+    const scaled = cl * (stops.length - 1);
+    const i0 = Math.floor(scaled);
+    const i1 = Math.min(stops.length - 1, i0 + 1);
+    const f = scaled - i0;
+    const c0 = stops[i0], c1 = stops[i1];
+    return [
+      Math.round(c0[0] + (c1[0] - c0[0]) * f),
+      Math.round(c0[1] + (c1[1] - c0[1]) * f),
+      Math.round(c0[2] + (c1[2] - c0[2]) * f),
+    ];
+  }
+
+  function loadHeatmapGrid() {
+    if (!heatmapGridPromise) {
+      heatmapGridPromise = fetchJson("lookup_data/heatmaps/grid.json").then((g) => {
+        heatmapGridData = g;
+        return g;
+      }).catch((err) => {
+        heatmapGridPromise = null;
+        throw err;
+      });
+    }
+    return heatmapGridPromise;
+  }
+
+  function loadHeatmapParam(key) {
+    if (!heatmapPromises[key]) {
+      heatmapPromises[key] = fetchJson(`lookup_data/heatmaps/${key}.json`).then((d) => {
+        heatmapCache[key] = d;
+        return d;
+      }).catch((err) => {
+        delete heatmapPromises[key];
+        throw err;
+      });
+    }
+    return heatmapPromises[key];
+  }
+
+  function ensureActiveHeatmapLoaded() {
+    if (!uiState.showHeatmap) return;
+    const key = uiState.activeHeatmapParam || "temperature";
+    if (heatmapGridData && heatmapCache[key]) return;
+    Promise.all([loadHeatmapGrid(), loadHeatmapParam(key)])
+      .then(() => {
+        drawLookupMap();
+      })
+      .catch(() => {});
+  }
+
+  function getActiveHeatmapSlice() {
+    const key = uiState.activeHeatmapParam || "temperature";
+    const hm = heatmapCache[key];
+    if (!heatmapGridData || !hm) return null;
+    let vec = hm.mean;
+    let spanText = `${hm.years[0]}–${hm.years[hm.years.length - 1]} Mean`;
+    if (uiState.mode === "single") {
+      const yStr = String(uiState.year);
+      if (hm.by_year && hm.by_year[yStr]) {
+        vec = hm.by_year[yStr];
+        spanText = `Year ${yStr}`;
+      } else {
+        spanText = `${hm.years[0]}–${hm.years[hm.years.length - 1]} Mean (${yStr} N/A)`;
+      }
+    }
+    return { grid: heatmapGridData, hm, vec, spanText };
+  }
+
+  function updateHeatmapLegendUI(slice) {
+    const bar = document.getElementById("lookupHeatmapBar");
+    const minEl = document.getElementById("lookupHeatmapMin");
+    const maxEl = document.getElementById("lookupHeatmapMax");
+    const titleEl = document.getElementById("lookupHeatmapTitle");
+    if (!slice) return;
+    const { hm, spanText } = slice;
+    const stops = CMAPS[hm.cmap] || CMAPS.viridis;
+    if (bar) {
+      const cssStops = stops.map((c, idx) => `rgb(${c[0]},${c[1]},${c[2]}) ${Math.round((idx / (stops.length - 1)) * 100)}%`).join(", ");
+      bar.style.background = `linear-gradient(90deg, ${cssStops})`;
+    }
+    if (minEl) minEl.textContent = `${hm.vmin.toFixed(Math.min(hm.decimals, 3))} ${hm.unit}`;
+    if (maxEl) maxEl.textContent = `${hm.vmax.toFixed(Math.min(hm.decimals, 3))} ${hm.unit}`;
+    if (titleEl) titleEl.textContent = `${hm.label} (${spanText})`;
+  }
+
+  function getHeatmapValueAt(lat, lon) {
+    const slice = getActiveHeatmapSlice();
+    if (!slice) return null;
+    const { grid, hm, vec } = slice;
+    if (lat < 5.0 || lat > 25.0 || lon < 65.0 || lon > 90.0) return null;
+    const r = Math.round((lat - 5.0) / 0.25);
+    const c = Math.round((lon - 65.0) / 0.25);
+    if (r < 0 || r >= grid.n_lat || c < 0 || c >= grid.n_lon) return null;
+    const flat = r * grid.n_lon + c;
+    const idx = grid.valid_flat.indexOf(flat);
+    if (idx < 0 || vec[idx] === null || vec[idx] === undefined) return null;
+    return { val: vec[idx], hm };
+  }
 
   let activeFetches = 0;
   const fetchQueue = [];
@@ -646,9 +765,49 @@
       ctx.stroke();
     }
 
-    // Domain dashed bounding box
+    // Domain dashed bounding box & smooth India Spatial Heatmap
     const bTL = projectGeo(REGION.lonMin, REGION.latMax, geom);
     const bBR = projectGeo(REGION.lonMax, REGION.latMin, geom);
+
+    if (uiState.showHeatmap) {
+      ensureActiveHeatmapLoaded();
+      const slice = getActiveHeatmapSlice();
+      if (slice) {
+        updateHeatmapLegendUI(slice);
+        const { grid, hm, vec } = slice;
+        if (!offscreenHeatmap) {
+          offscreenHeatmap = document.createElement("canvas");
+        }
+        offscreenHeatmap.width = grid.n_lon;
+        offscreenHeatmap.height = grid.n_lat;
+        const octx = offscreenHeatmap.getContext("2d");
+        const img = octx.createImageData(grid.n_lon, grid.n_lat);
+        const data = img.data;
+        const span = (hm.vmax - hm.vmin) || 1e-6;
+        for (let k = 0; k < grid.valid_flat.length; k++) {
+          const val = vec[k];
+          if (val === null || val === undefined || !Number.isFinite(val)) continue;
+          const flat = grid.valid_flat[k];
+          const r = Math.floor(flat / grid.n_lon);
+          const c = flat % grid.n_lon;
+          const imgY = (grid.n_lat - 1) - r;
+          const pOff = (imgY * grid.n_lon + c) * 4;
+          const t = (val - hm.vmin) / span;
+          const rgb = sampleCmap(hm.cmap, t);
+          data[pOff] = rgb[0];
+          data[pOff + 1] = rgb[1];
+          data[pOff + 2] = rgb[2];
+          data[pOff + 3] = 235;
+        }
+        octx.putImageData(img, 0, 0);
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(offscreenHeatmap, bTL.x, bTL.y, bBR.x - bTL.x, bBR.y - bTL.y);
+        ctx.restore();
+      }
+    }
+
     ctx.save();
     ctx.strokeStyle = cMuted;
     ctx.globalAlpha = 0.4;
@@ -657,10 +816,11 @@
     ctx.strokeRect(bTL.x, bTL.y, bBR.x - bTL.x, bBR.y - bTL.y);
     ctx.restore();
 
-    // Optional ocean grid dots (bgc_025)
-    if (uiState.showGrid && coordsData.bgc_025) {
-      const gLats = coordsData.bgc_025.lats;
-      const gLons = coordsData.bgc_025.lons;
+    // Optional ocean grid dots (grid_025)
+    const gridPts = coordsData.grid_025 || coordsData.bgc_025;
+    if (uiState.showGrid && gridPts) {
+      const gLats = gridPts.lats;
+      const gLons = gridPts.lons;
       const dotSize = mapState.zoom >= 3 ? 2.5 : 1.75;
       ctx.fillStyle = cOceanDot;
       for (let i = 0; i < gLats.length; i++) {
@@ -1351,6 +1511,9 @@
 
       const selectRow = () => {
         uiState.activeSparkParam = param.key;
+        uiState.activeHeatmapParam = param.key;
+        const hmSel = document.getElementById("heatmapParamSelect");
+        if (hmSel && hmSel.value !== param.key) hmSel.value = param.key;
         tbody.querySelectorAll("tr[data-param]").forEach((row) => {
           const sel = row.getAttribute("data-param") === param.key;
           row.setAttribute("aria-selected", sel ? "true" : "false");
@@ -1358,6 +1521,7 @@
         });
         sparkState.hoverIndex = -1;
         drawSparkline();
+        drawLookupMap();
       };
 
       tr.addEventListener("click", selectRow);
@@ -1368,11 +1532,28 @@
         }
       });
 
+      if (uiState.activeCategory !== "ALL" && param.category !== uiState.activeCategory) {
+        tr.style.display = "none";
+      }
       tbody.appendChild(tr);
     });
 
     sparkState.hoverIndex = -1;
     drawSparkline();
+  }
+
+  function populateHeatmapSelect(parameters) {
+    const hmSel = document.getElementById("heatmapParamSelect");
+    if (!hmSel || !Array.isArray(parameters) || hmSel.dataset.populated === "1") return;
+    hmSel.innerHTML = "";
+    parameters.forEach((p) => {
+      const opt = document.createElement("option");
+      opt.value = p.key;
+      opt.textContent = `${p.category}: ${p.label}`;
+      hmSel.appendChild(opt);
+    });
+    hmSel.value = uiState.activeHeatmapParam || parameters[0].key;
+    hmSel.dataset.populated = "1";
   }
 
   async function runLookup(latRaw, lonRaw) {
@@ -1392,6 +1573,7 @@
 
       populateYearDropdown(manifest.all_years);
       populatePresets(manifest.presets);
+      populateHeatmapSelect(manifest.parameters);
 
       const gridIds = Object.keys(manifest.grids);
       const gridCoordsList = await Promise.all(
@@ -1509,7 +1691,12 @@
 
       if (cursorEl && isPointInPlot(mx, my, geom)) {
         const geo = unprojectGeo(mx, my, geom);
-        cursorEl.textContent = `Cursor: ${formatCoordPair(geo.lat, geo.lon)}`;
+        const hmHit = uiState.showHeatmap ? getHeatmapValueAt(geo.lat, geo.lon) : null;
+        if (hmHit) {
+          cursorEl.textContent = `${formatCoordPair(geo.lat, geo.lon)} · ${hmHit.hm.key}: ${hmHit.val.toFixed(hmHit.hm.decimals)} ${hmHit.hm.unit}`;
+        } else {
+          cursorEl.textContent = `Cursor: ${formatCoordPair(geo.lat, geo.lon)}`;
+        }
       }
     });
 
@@ -1694,6 +1881,7 @@
         updateModeButtons();
         if (uiState.lastResult) {
           renderResultRows();
+          drawLookupMap();
         } else if (changed && latEl && lonEl) {
           runLookup(latEl.value, lonEl.value);
         }
@@ -1708,6 +1896,7 @@
         updateModeButtons();
         if (uiState.lastResult) {
           renderResultRows();
+          drawLookupMap();
         } else if (changed && latEl && lonEl) {
           runLookup(latEl.value, lonEl.value);
         }
@@ -1721,11 +1910,41 @@
         updateModeButtons();
         if (uiState.lastResult) {
           renderResultRows();
+          drawLookupMap();
         } else if (latEl && lonEl) {
           runLookup(latEl.value, lonEl.value);
         }
       });
     }
+
+    const hmSel = document.getElementById("heatmapParamSelect");
+    if (hmSel) {
+      hmSel.addEventListener("change", () => {
+        uiState.activeHeatmapParam = hmSel.value;
+        uiState.activeSparkParam = hmSel.value;
+        if (uiState.lastResult) renderResultRows();
+        drawLookupMap();
+      });
+    }
+
+    const hmToggle = document.getElementById("lookupHeatmapToggle");
+    if (hmToggle) {
+      hmToggle.checked = uiState.showHeatmap;
+      hmToggle.addEventListener("change", () => {
+        uiState.showHeatmap = Boolean(hmToggle.checked);
+        drawLookupMap();
+      });
+    }
+
+    document.querySelectorAll("#lookupCatPills [data-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        uiState.activeCategory = btn.getAttribute("data-cat") || "ALL";
+        document.querySelectorAll("#lookupCatPills [data-cat]").forEach((b) => {
+          b.classList.toggle("active", b === btn);
+        });
+        if (uiState.lastResult) renderResultRows();
+      });
+    });
 
     bindMapInteractions();
     bindSparkInteractions();
