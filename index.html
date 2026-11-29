@@ -17,6 +17,18 @@
       --west: #0284c7;
       --east: #ea580c;
       --teal: #0d9488;
+      --primary-fg: #ffffff;
+      --success: #0d9488;
+      --success-soft: rgba(13, 148, 136, 0.12);
+      --warning: #b45309;
+      --warning-soft: rgba(217, 119, 6, 0.12);
+      --error: #dc2626;
+      --error-soft: rgba(220, 38, 38, 0.10);
+      --map-ocean: #e0f2fe;
+      --map-land: #e2e8f0;
+      --map-land-stroke: #64748b;
+      --map-grid: rgba(15, 23, 42, 0.10);
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
     [data-theme="dark"] {
       --bg: #0b1120;
@@ -30,6 +42,17 @@
       --west: #38bdf8;
       --east: #fb923c;
       --teal: #2dd4bf;
+      --primary-fg: #082f49;
+      --success: #2dd4bf;
+      --success-soft: rgba(45, 212, 191, 0.15);
+      --warning: #fbbf24;
+      --warning-soft: rgba(251, 191, 36, 0.15);
+      --error: #f87171;
+      --error-soft: rgba(248, 113, 113, 0.14);
+      --map-ocean: #0c192c;
+      --map-land: #1e293b;
+      --map-land-stroke: #475569;
+      --map-grid: rgba(148, 163, 184, 0.14);
     }
     * { box-sizing: border-box; }
     body {
@@ -112,11 +135,100 @@
     th { background: var(--card-alt); font-weight: 650; position: sticky; top: 0; }
     .tbl-wrap { max-height: 410px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
     .two-col { display: grid; grid-template-columns: 1fr 1.35fr; gap: 16px; }
+    .two-col > * { min-width: 0; }
     @media (max-width: 860px) { .two-col { grid-template-columns: 1fr; } }
     .insight {
       background: rgba(13,148,136,0.08); border-left: 4px solid var(--teal);
       padding: 10px 14px; border-radius: 0 10px 10px 0; font-size: 0.88rem; margin-bottom: 16px;
     }
+    /* Scoped Coordinate Lookup & Map Styles (>= 12px typography, tabular-nums, theme tokens) */
+    .mono-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .btn-lookup { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); justify-content: center; }
+    .btn-lookup:hover { opacity: 0.92; color: var(--primary-fg); }
+    .lookup-form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px; align-items: end;
+    }
+    .lookup-mode-group {
+      display: inline-flex; width: 100%; border: 1px solid var(--border);
+      border-radius: 8px; overflow: hidden; background: var(--bg);
+    }
+    .lookup-mode-btn {
+      flex: 1 1 0; border: 0; background: transparent; color: var(--muted);
+      padding: 8px 10px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+      transition: 0.15s; white-space: nowrap;
+    }
+    .lookup-mode-btn.active {
+      background: var(--primary); color: var(--primary-fg);
+    }
+    .lookup-presets-wrap {
+      margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    }
+    .lookup-presets-lbl {
+      font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-right: 4px;
+    }
+    .lookup-chip {
+      cursor: pointer; font-size: 0.78rem; font-weight: 600;
+      padding: 4px 10px; min-height: 28px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text);
+      transition: 0.15s;
+    }
+    .lookup-chip:hover { border-color: var(--primary); color: var(--primary); }
+    .lookup-error {
+      background: var(--error-soft); color: var(--error);
+      border: 1px solid var(--error); border-radius: 10px;
+      padding: 10px 14px; font-size: 0.85rem; font-weight: 600; margin-bottom: 14px;
+    }
+    .lookup-status-bar {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 16px; margin-bottom: 16px;
+    }
+    .lookup-stat-lbl { font-size: 0.75rem; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+    .lookup-stat-val { font-size: 0.92rem; font-weight: 700; color: var(--text); }
+    .lookup-badge {
+      display: inline-block; font-size: 0.78rem; font-weight: 700;
+      padding: 2px 10px; border-radius: 999px;
+    }
+    .lookup-badge.is-exact { background: var(--success-soft); color: var(--success); }
+    .lookup-badge.is-snapped { background: var(--warning-soft); color: var(--warning); }
+    .lookup-map-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 10px;
+    }
+    .lookup-map-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; border-radius: 8px; }
+    .lookup-grid-toggle {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 0.78rem; color: var(--muted); font-weight: 600; cursor: pointer;
+    }
+    .lookup-map-wrap { position: relative; width: 100%; }
+    #lookupMapCanvas {
+      width: 100%; height: 440px; touch-action: none; cursor: crosshair;
+      border: 1px solid var(--border); border-radius: 10px;
+    }
+    @media (max-width: 860px) {
+      #lookupMapCanvas { height: 300px; min-height: 250px; }
+    }
+    .lookup-map-footer {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 8px; margin-top: 8px; font-size: 0.78rem; color: var(--muted);
+    }
+    .lookup-legend { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .lookup-legend-item { display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; }
+    .lookup-table { width: 100%; border-collapse: collapse; }
+    .lookup-table th, .lookup-table td { font-size: 0.80rem; padding: 8px 10px; vertical-align: top; }
+    .lookup-table tr[data-param] { cursor: pointer; transition: background 0.12s; }
+    .lookup-table tr[data-param]:hover { background: var(--card-alt); }
+    .lookup-table tr[data-param].is-selected { background: var(--primary-soft); }
+    .lookup-param-cell { white-space: normal; min-width: 165px; }
+    .lookup-val-num { font-size: 0.94rem; font-weight: 700; color: var(--text); }
+    .lookup-val-num.is-na { color: var(--muted); font-weight: 600; }
+    .lookup-span-cell { white-space: normal; min-width: 110px; }
+    .lookup-source-cell { white-space: normal; min-width: 195px; color: var(--muted); font-size: 0.76rem; }
+    .lookup-subline { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .lookup-caveat { font-size: 0.75rem; color: var(--warning); font-weight: 600; margin-top: 2px; }
   </style>
 </head>
 <body>
@@ -156,6 +268,7 @@
     <!-- Navigation Tabs -->
     <div class="tabs">
       <button class="tab-btn active" data-tab="trends">📊 Shelf Trends (West vs East)</button>
+      <button class="tab-btn" data-tab="lookup">🧭 Coordinate Lookup &amp; Map</button>
       <button class="tab-btn" data-tab="stations">📍 38 Coastal Stations (pH 1993–2025)</button>
       <button class="tab-btn" data-tab="tables">📑 Full Data Table &amp; Downloads</button>
       <button class="tab-btn" data-tab="methods">🔬 Methodology &amp; Citations</button>
@@ -325,6 +438,135 @@
         <p><strong>4. Quantile Delta Mapping (CDF Matching):</strong> Historical model runs (1950–2009) are standardized against the modern observational baseline (2010–2025) to eliminate resolution step-jumps while maintaining rank correlation (<code>ρ ≥ 0.99</code>) and secular acidification trends.</p>
       </div>
     </div>
+
+    <!-- TAB 5: COORDINATE LOOKUP & MAP -->
+    <div id="tab-lookup" class="panel">
+      <div class="card">
+        <form id="lookupForm" class="lookup-form-grid" novalidate>
+          <div>
+            <label class="ctrl-lbl" for="lookupLat">Latitude (°N)</label>
+            <input id="lookupLat" data-testid="lookup-lat" type="text" inputmode="decimal" aria-label="Latitude (°N)" placeholder="e.g. 18.92" value="18.92" class="mono-num" />
+          </div>
+          <div>
+            <label class="ctrl-lbl" for="lookupLon">Longitude (°E)</label>
+            <input id="lookupLon" data-testid="lookup-lon" type="text" inputmode="decimal" aria-label="Longitude (°E)" placeholder="e.g. 72.75" value="72.75" class="mono-num" />
+          </div>
+          <div>
+            <label class="ctrl-lbl">Time Mode</label>
+            <div class="lookup-mode-group" role="group" aria-label="Time Mode">
+              <button type="button" class="lookup-mode-btn active" data-testid="lookup-mode-mean" data-mode="mean" aria-pressed="true">Complete Mean</button>
+              <button type="button" class="lookup-mode-btn" data-testid="lookup-mode-single" data-mode="single" aria-pressed="false">Single Year</button>
+            </div>
+          </div>
+          <div>
+            <label class="ctrl-lbl" for="lookupYear">Year (Single-Year)</label>
+            <select id="lookupYear" data-testid="lookup-year" aria-label="Year" class="mono-num"></select>
+          </div>
+          <div>
+            <button id="lookupBtn" data-testid="lookup-submit" type="submit" class="btn btn-lookup" style="width:100%;">Lookup Coordinates</button>
+          </div>
+        </form>
+
+        <div id="lookupPresets" class="lookup-presets-wrap">
+          <span class="lookup-presets-lbl">Coastal Presets:</span>
+          <button type="button" class="lookup-chip" data-testid="lookup-preset" data-lat="22.47" data-lon="69">Okha / Gulf of Kutch</button>
+          <button type="button" class="lookup-chip" data-testid="lookup-preset" data-lat="18.92" data-lon="72.75">Mumbai Offshore</button>
+          <button type="button" class="lookup-chip" data-testid="lookup-preset" data-lat="15.4" data-lon="73.75">Goa / Mormugao</button>
+          <button type="button" class="lookup-chip" data-testid="lookup-preset" data-lat="9.95" data-lon="76.15">Kochi Offshore</button>
+          <button type="button" class="lookup-chip" data-testid="lookup-preset" data-lat="8.05" data-lon="77.55">Kanyakumari</button>
+          <button type="button" class="lookup-chip" data-testid="lookup-preset" data-lat="9.25" data-lon="79.25">Palk Bay / Dhanushkodi</button>
+          <button type="button" class="lookup-chip" data-testid="lookup-preset" data-lat="13" data-lon="80.33">Chennai / Broken Bridge</button>
+          <button type="button" class="lookup-chip" data-testid="lookup-preset" data-lat="17.67" data-lon="83.33">Visakhapatnam / Yarada</button>
+          <button type="button" class="lookup-chip" data-testid="lookup-preset" data-lat="20.3" data-lon="86.8">Paradeep Shelf</button>
+          <button type="button" class="lookup-chip" data-testid="lookup-preset" data-lat="21.58" data-lon="87.58">Tajpur / Sundarbans</button>
+          <button type="button" class="lookup-chip" data-testid="lookup-preset" data-lat="10.57" data-lon="72.64">Lakshadweep (Kavaratti)</button>
+          <button type="button" class="lookup-chip" data-testid="lookup-preset" data-lat="14" data-lon="68">Deep Arabian Sea</button>
+        </div>
+      </div>
+
+      <div id="lookupError" data-testid="lookup-error" class="lookup-error" role="alert" style="display:none;"></div>
+
+      <div class="lookup-status-bar">
+        <div>
+          <div class="lookup-stat-lbl">Entered Coordinates</div>
+          <div id="lookupEnteredCoords" data-testid="lookup-entered-coords" class="lookup-stat-val mono-num">—</div>
+        </div>
+        <div>
+          <div class="lookup-stat-lbl">Snapped Ocean Cell (Primary 1/12°)</div>
+          <div id="lookupSnappedCoords" data-testid="lookup-snapped-coords" class="lookup-stat-val mono-num">—</div>
+        </div>
+        <div>
+          <div class="lookup-stat-lbl">Snap Distance</div>
+          <div id="lookupDistance" data-testid="lookup-distance" class="lookup-stat-val mono-num">—</div>
+        </div>
+        <div>
+          <div class="lookup-stat-lbl">Match Classification</div>
+          <div><span id="lookupMatchType" data-testid="lookup-match-type" class="lookup-badge is-snapped">—</span></div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="lookup-map-toolbar">
+            <div class="chart-title">Interactive Coastal India Map</div>
+            <div class="lookup-map-actions">
+              <span id="lookupMapZoomReadout" class="readout mono-num">1.0×</span>
+              <button id="lookupZoomIn" type="button" class="btn btn-sm" aria-label="Zoom in">+</button>
+              <button id="lookupZoomOut" type="button" class="btn btn-sm" aria-label="Zoom out">−</button>
+              <button id="lookupMapReset" data-testid="lookup-map-reset" type="button" class="btn btn-sm">Reset View</button>
+              <label class="lookup-grid-toggle">
+                <input id="lookupGridToggle" type="checkbox" checked />
+                Ocean Grid
+              </label>
+            </div>
+          </div>
+          <div class="lookup-map-wrap">
+            <canvas id="lookupMapCanvas" data-testid="lookup-map" height="440"></canvas>
+          </div>
+          <div class="lookup-map-footer">
+            <div class="lookup-legend">
+              <span class="lookup-legend-item"><span class="dot" style="background:var(--east)"></span>Entered</span>
+              <span class="lookup-legend-item"><span class="dot" style="background:var(--teal)"></span>Snapped Ocean</span>
+            </div>
+            <div id="lookupMapCursor" class="readout mono-num">Click ocean or coast to query</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="chart-hdr">
+              <div class="chart-title">Gridded Environmental Parameters (11 Variables)</div>
+              <div class="readout">Click any row for trajectory</div>
+            </div>
+            <div id="lookupResults" data-testid="lookup-results" class="tbl-wrap" style="max-height:460px;">
+              <table class="lookup-table">
+                <thead>
+                  <tr>
+                    <th>Parameter</th>
+                    <th>Value</th>
+                    <th>Unit</th>
+                    <th>Year Span</th>
+                    <th>Source &amp; Grid Snap</th>
+                  </tr>
+                </thead>
+                <tbody id="lookupResultsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" data-testid="lookup-trajectory-card">
+            <div class="chart-hdr">
+              <div>
+                <div id="lookupSparkTitle" class="chart-title">Parameter Annual Trajectory</div>
+                <div id="lookupSparkMeta" class="lookup-subline">Select a parameter row above</div>
+              </div>
+              <div id="lookupSparkReadout" class="readout mono-num"></div>
+            </div>
+            <canvas id="lookupSparkCanvas" data-testid="lookup-sparkline" height="210"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="site_data.js"></script>
@@ -339,10 +581,12 @@
     // Theme toggle
     document.getElementById("themeBtn").onclick = () => {
       const cur = document.documentElement.getAttribute("data-theme");
-      document.documentElement.setAttribute("data-theme", cur === "dark" ? "light" : "dark");
+      const next = cur === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
       drawMainChart();
       drawStationMap();
       drawStationLine();
+      window.dispatchEvent(new CustomEvent("themechange", { detail: { theme: next } }));
     };
 
     // Tabs
@@ -354,6 +598,7 @@
         document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
         if (btn.dataset.tab === "stations") { drawStationMap(); drawStationLine(); }
         if (btn.dataset.tab === "trends") drawMainChart();
+        window.dispatchEvent(new CustomEvent("tabchange", { detail: { tab: btn.dataset.tab } }));
       };
     });
 
@@ -704,5 +949,6 @@
     window.addEventListener("resize", () => { drawMainChart(); drawStationMap(); drawStationLine(); });
     drawMainChart();
   </script>
+  <script src="lookup_engine.js"></script>
 </body>
 </html>
