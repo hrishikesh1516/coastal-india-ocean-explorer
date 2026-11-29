@@ -570,7 +570,7 @@
   function getMapGeometry(canvas) {
     const rect = canvas.getBoundingClientRect();
     const W = Math.max(300, Math.round(rect.width) || (canvas.parentElement ? canvas.parentElement.clientWidth : 0) || 540);
-    const H = Math.max(220, Math.round(rect.height) || 440);
+    const H = Math.max(220, Math.round(rect.height) || (canvas.parentElement ? canvas.parentElement.clientHeight : 0) || 440);
     const cw = W - MAP_PAD.l - MAP_PAD.r;
     const ch = H - MAP_PAD.t - MAP_PAD.b;
     const cx = MAP_PAD.l + cw * 0.5;
@@ -1958,6 +1958,22 @@
       drawLookupMap();
       drawSparkline();
     });
+
+    const mapStageEl = document.getElementById("lookupMapContainer") || document.getElementById("lookupMapCanvas");
+    if (mapStageEl && typeof ResizeObserver !== "undefined") {
+      const roMap = new ResizeObserver(() => {
+        drawLookupMap();
+      });
+      roMap.observe(mapStageEl);
+    }
+
+    const sparkEl = document.getElementById("lookupSparkCanvas");
+    if (sparkEl && typeof ResizeObserver !== "undefined") {
+      const roSpark = new ResizeObserver(() => {
+        drawSparkline();
+      });
+      roSpark.observe(sparkEl.parentElement || sparkEl);
+    }
 
     window.addEventListener("tabchange", (e) => {
       if (e && e.detail && e.detail.tab === "lookup") {
