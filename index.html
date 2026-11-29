@@ -9,52 +9,58 @@
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #060a12;
-      --bg-surface: #0b111e;
-      --card: #0e1626;
-      --card-alt: #131e33;
-      --card-glass: rgba(14, 22, 38, 0.88);
-      --border: #1b2842;
-      --border-subtle: #243452;
-      --border-focus: #0ea5e9;
-      --text: #f1f5f9;
-      --muted: #8b9bb4;
-      --primary: #0ea5e9;
-      --primary-soft: rgba(14, 165, 233, 0.15);
-      --primary-fg: #ffffff;
+      --bg: #030712;
+      --bg-surface: #070d1a;
+      --card: #0b1326;
+      --card-alt: #0f1a33;
+      --card-glass: rgba(11, 19, 38, 0.78);
+      --card-hover: rgba(18, 30, 58, 0.85);
+      --border: rgba(56, 189, 248, 0.15);
+      --border-subtle: rgba(148, 163, 184, 0.10);
+      --border-focus: #38bdf8;
+      --text: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --muted: #8092ab;
+      --primary: #38bdf8;
+      --primary-glow: rgba(56, 189, 248, 0.35);
+      --primary-soft: rgba(56, 189, 248, 0.12);
+      --primary-fg: #030712;
       --west: #38bdf8;
       --east: #fb923c;
-      --teal: #14b8a6;
-      --success: #10b981;
-      --success-soft: rgba(16, 185, 129, 0.15);
-      --warning: #f59e0b;
-      --warning-soft: rgba(245, 158, 11, 0.15);
-      --error: #f43f5e;
-      --error-soft: rgba(244, 63, 94, 0.15);
-      --map-ocean: #070e1c;
-      --map-land: #152236;
-      --map-land-stroke: #334563;
-      --map-grid: rgba(148, 163, 184, 0.12);
+      --teal: #2dd4bf;
+      --success: #34d399;
+      --success-soft: rgba(52, 211, 153, 0.14);
+      --warning: #fbbf24;
+      --warning-soft: rgba(251, 191, 36, 0.14);
+      --error: #fb7185;
+      --error-soft: rgba(251, 113, 133, 0.14);
+      --map-ocean: #040914;
+      --map-land: #0c1527;
+      --map-land-stroke: #1e3557;
+      --map-grid: rgba(56, 189, 248, 0.08);
       --font-sans: "Fira Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       --font-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      --header-h: 46px;
+      --header-h: 48px;
     }
     [data-theme="light"] {
       --bg: #f8fafc;
       --bg-surface: #ffffff;
       --card: #ffffff;
       --card-alt: #f1f5f9;
-      --card-glass: rgba(255, 255, 255, 0.92);
-      --border: #cbd5e1;
-      --border-subtle: #94a3b8;
+      --card-glass: rgba(255, 255, 255, 0.90);
+      --card-hover: #f8fafc;
+      --border: rgba(15, 23, 42, 0.12);
+      --border-subtle: rgba(15, 23, 42, 0.08);
       --border-focus: #0284c7;
       --text: #0f172a;
-      --muted: #475569;
+      --text-secondary: #334155;
+      --muted: #64748b;
       --primary: #0284c7;
-      --primary-soft: rgba(2, 132, 199, 0.12);
+      --primary-glow: rgba(2, 132, 199, 0.25);
+      --primary-soft: rgba(2, 132, 199, 0.10);
       --primary-fg: #ffffff;
       --west: #0284c7;
-      --east: #c2410c;
+      --east: #ea580c;
       --teal: #0f766e;
       --success: #059669;
       --success-soft: rgba(5, 150, 105, 0.12);
@@ -62,12 +68,31 @@
       --warning-soft: rgba(217, 119, 6, 0.12);
       --error: #dc2626;
       --error-soft: rgba(220, 38, 38, 0.10);
-      --map-ocean: #e0f2fe;
-      --map-land: #e2e8f0;
+      --map-ocean: #e6f3fa;
+      --map-land: #f1f5f9;
       --map-land-stroke: #64748b;
       --map-grid: rgba(15, 23, 42, 0.08);
     }
     * { box-sizing: border-box; }
+    /* Sleek Translucent Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(3, 7, 18, 0.4);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.25);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(56, 189, 248, 0.5);
+    }
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(56, 189, 248, 0.25) transparent;
+    }
     html, body {
       margin: 0;
       padding: 0;
@@ -77,10 +102,11 @@
       font-family: var(--font-sans);
       background-color: var(--bg);
       background-image:
-        radial-gradient(ellipse 90% 60% at 50% -10%, rgba(14, 165, 233, 0.14) 0%, transparent 65%),
-        radial-gradient(circle at 100% 100%, rgba(20, 184, 166, 0.08) 0%, transparent 50%),
+        radial-gradient(ellipse 110% 70% at 50% -18%, rgba(14, 165, 233, 0.22) 0%, transparent 70%),
+        radial-gradient(circle 700px at 0% 50%, rgba(20, 184, 166, 0.12) 0%, transparent 60%),
+        radial-gradient(circle 600px at 100% 85%, rgba(99, 102, 241, 0.10) 0%, transparent 65%),
         radial-gradient(circle, rgba(148, 163, 184, 0.10) 1px, transparent 1px);
-      background-size: 100% 100%, 100% 100%, 32px 32px;
+      background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px;
       color: var(--text);
       line-height: 1.45;
       -webkit-font-smoothing: antialiased;
@@ -88,8 +114,9 @@
     }
     [data-theme="light"] body {
       background-image:
-        radial-gradient(ellipse 90% 60% at 50% -10%, rgba(14, 165, 233, 0.08) 0%, transparent 65%),
-        radial-gradient(circle, rgba(15, 118, 110, 0.07) 1px, transparent 1px);
+        radial-gradient(ellipse 90% 50% at 50% -10%, rgba(2, 132, 199, 0.08) 0%, transparent 70%),
+        radial-gradient(circle, rgba(15, 118, 110, 0.06) 1px, transparent 1px);
+      background-size: 100% 100%, 28px 28px;
     }
 
     /* App Shell Container */
@@ -106,13 +133,15 @@
       height: var(--header-h);
       flex-shrink: 0;
       background: var(--card-glass);
-      backdrop-filter: blur(14px);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 16px;
+      padding: 0 18px;
       z-index: 50;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
     }
     .topbar-left {
       display: flex;
@@ -120,16 +149,16 @@
       gap: 12px;
     }
     .brand-mark {
-      width: 30px;
-      height: 30px;
-      border-radius: 7px;
-      background: linear-gradient(135deg, #0ea5e9, #0f766e);
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #0284c7, #2dd4bf);
       color: #ffffff;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      box-shadow: 0 2px 8px rgba(14, 165, 233, 0.35);
+      box-shadow: 0 0 16px rgba(45, 212, 191, 0.45);
     }
     .brand-titles {
       display: flex;
@@ -139,22 +168,30 @@
       margin: 0;
       font-size: 0.94rem;
       font-weight: 700;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
       line-height: 1.15;
+      background: linear-gradient(135deg, #ffffff 40%, #94a3b8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    [data-theme="light"] .brand-titles h1 {
+      background: linear-gradient(135deg, #0f172a 40%, #334155 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
     .brand-sub {
-      font-size: 0.70rem;
+      font-size: 0.69rem;
       color: var(--muted);
       font-family: var(--font-mono);
-      letter-spacing: 0.02em;
+      letter-spacing: 0.03em;
     }
 
     /* Top Navigation Tabs */
     .tabs {
       display: flex;
       align-items: center;
-      gap: 3px;
+      gap: 4px;
       height: 100%;
       margin: 0;
     }
@@ -163,26 +200,34 @@
       font-family: var(--font-sans);
       font-size: 0.82rem;
       font-weight: 600;
-      padding: 6px 12px;
+      padding: 6px 13px;
       height: 32px;
       border: 1px solid transparent;
-      border-radius: 6px;
+      border-radius: 9999px;
       background: transparent;
       color: var(--muted);
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      transition: all 0.15s ease;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
       white-space: nowrap;
     }
     .tab-btn:hover {
       color: var(--text);
       background: rgba(148, 163, 184, 0.08);
+      border-color: rgba(148, 163, 184, 0.15);
     }
     .tab-btn.active {
-      color: var(--primary);
-      background: var(--primary-soft);
-      border-color: rgba(14, 165, 233, 0.3);
+      color: #ffffff;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(45, 212, 191, 0.16));
+      border-color: rgba(56, 189, 248, 0.45);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
+    }
+    [data-theme="light"] .tab-btn.active {
+      color: #0284c7;
+      background: rgba(2, 132, 199, 0.12);
+      border-color: rgba(2, 132, 199, 0.35);
+      box-shadow: none;
     }
 
     /* Top Right Telemetry & Actions */
@@ -194,21 +239,28 @@
     .telemetry-badge {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 4px 9px;
-      border-radius: 5px;
-      border: 1px solid var(--border);
-      background: var(--card-alt);
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      border: 1px solid rgba(45, 212, 191, 0.3);
+      background: rgba(45, 212, 191, 0.08);
       font-family: var(--font-mono);
       font-size: 0.69rem;
-      color: var(--muted);
+      color: #2dd4bf;
+      font-weight: 600;
+      letter-spacing: 0.02em;
     }
     .telemetry-pulse {
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: var(--teal);
-      box-shadow: 0 0 6px var(--teal);
+      background: #2dd4bf;
+      box-shadow: 0 0 8px #2dd4bf;
+      animation: pulse-beacon 2s infinite ease-in-out;
+    }
+    @keyframes pulse-beacon {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
     }
 
     /* Common Buttons & Form Controls */
@@ -219,31 +271,42 @@
       font-weight: 600;
       padding: 6px 12px;
       min-height: 32px;
-      border-radius: 6px;
+      border-radius: 8px;
       border: 1px solid var(--border);
-      background: var(--card);
+      background: var(--card-glass);
+      backdrop-filter: blur(12px);
       color: var(--text);
-      transition: all 0.15s ease;
+      transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
       text-decoration: none;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
       white-space: nowrap;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
-    .btn:hover { border-color: var(--primary); color: var(--primary); }
+    .btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      box-shadow: 0 0 14px var(--primary-glow);
+    }
     .btn:focus-visible, select:focus-visible, input:focus-visible, .tab-btn:focus-visible, .lookup-chip:focus-visible {
       outline: 2px solid var(--primary);
       outline-offset: 1px;
     }
     .btn-primary {
-      background: var(--primary);
-      color: var(--primary-fg);
-      border-color: var(--primary);
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      color: #ffffff;
+      border-color: rgba(56, 189, 248, 0.6);
+      box-shadow: 0 2px 10px rgba(14, 165, 233, 0.35);
     }
-    .btn-primary:hover { opacity: 0.92; color: var(--primary-fg); }
-    .btn-sm { padding: 4px 9px; min-height: 28px; font-size: 0.76rem; border-radius: 5px; }
-    .btn-icon-only { width: 32px; height: 32px; padding: 0; min-height: 32px; }
+    .btn-primary:hover {
+      opacity: 0.95;
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
+    }
+    .btn-sm { padding: 4px 10px; min-height: 28px; font-size: 0.76rem; border-radius: 6px; }
+    .btn-icon-only { width: 32px; height: 32px; padding: 0; min-height: 32px; border-radius: 8px; }
 
     /* App Viewport */
     .app-viewport {
@@ -254,18 +317,17 @@
       position: relative;
     }
     .panel {
-      display: none;
+      display: none !important;
       width: 100%;
       height: 100%;
       overflow: hidden;
     }
     .panel.active {
-      display: flex;
+      display: flex !important;
     }
 
     /* TAB 1: GIS FULLSCREEN WORKSPACE */
     .gis-workspace {
-      display: flex;
       width: 100%;
       height: 100%;
       overflow: hidden;
@@ -291,16 +353,17 @@
     /* Floating Translucent HUD (Top-Left) */
     .gis-hud-panel {
       position: absolute;
-      top: 12px;
-      left: 12px;
-      width: 360px;
-      max-width: calc(100vw - 460px);
+      top: 14px;
+      left: 14px;
+      width: 370px;
+      max-width: calc(100vw - 480px);
       background: var(--card-glass);
-      backdrop-filter: blur(16px);
+      backdrop-filter: blur(24px) saturate(200%);
+      -webkit-backdrop-filter: blur(24px) saturate(200%);
       border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 12px 14px;
-      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 16px 40px rgba(0, 0, 0, 0.6);
       z-index: 30;
       transition: opacity 0.2s ease, transform 0.2s ease;
     }
@@ -308,74 +371,86 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
     .hud-title {
       font-size: 0.72rem;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
       display: flex;
       align-items: center;
       gap: 6px;
     }
     .hud-row {
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
     .hud-row:last-child {
       margin-bottom: 0;
     }
     label.ctrl-lbl {
       display: block;
-      font-size: 0.71rem;
+      font-size: 0.70rem;
       font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
       color: var(--muted);
       margin-bottom: 4px;
     }
     select, input[type="text"] {
       width: 100%;
-      padding: 6px 9px;
+      padding: 7px 10px;
       min-height: 32px;
-      border-radius: 6px;
+      border-radius: 8px;
       border: 1px solid var(--border);
-      background: var(--bg-surface);
+      background: rgba(7, 13, 26, 0.85);
       color: var(--text);
       font-family: var(--font-sans);
       font-size: 0.82rem;
-      transition: border-color 0.15s ease;
+      transition: all 0.15s ease;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.3);
+    }
+    [data-theme="light"] select, [data-theme="light"] input[type="text"] {
+      background: #ffffff;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.04);
     }
     select:focus, input[type="text"]:focus {
-      border-color: var(--primary);
+      border-color: var(--border-focus);
+      box-shadow: 0 0 10px var(--primary-glow);
     }
 
     .lookup-mode-group {
       display: inline-flex;
       width: 100%;
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: 8px;
       overflow: hidden;
-      background: var(--bg-surface);
+      background: rgba(7, 13, 26, 0.85);
       min-height: 32px;
+      padding: 2px;
+    }
+    [data-theme="light"] .lookup-mode-group {
+      background: #f1f5f9;
     }
     .lookup-mode-btn {
       flex: 1 1 0;
       border: 0;
+      border-radius: 6px;
       background: transparent;
       color: var(--muted);
       padding: 5px 8px;
       font-family: var(--font-sans);
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s, color 0.15s;
+      transition: all 0.15s ease;
       white-space: nowrap;
     }
     .lookup-mode-btn.active {
       background: var(--primary);
       color: var(--primary-fg);
+      box-shadow: 0 2px 8px rgba(56, 189, 248, 0.35);
     }
 
     .hud-map-tools {
@@ -383,14 +458,14 @@
       align-items: center;
       justify-content: space-between;
       gap: 6px;
-      padding-top: 6px;
-      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
       font-size: 0.76rem;
     }
     .hud-tool-group {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 5px;
     }
     .lookup-grid-toggle {
       display: inline-flex;
@@ -402,12 +477,21 @@
       cursor: pointer;
     }
 
+    /* Category Pill Selector */
+    .cat-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
     /* Bottom Telemetry & Colormap Bar */
     .gis-bottom-hud {
       position: absolute;
-      bottom: 12px;
-      left: 12px;
-      right: 12px;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
@@ -418,33 +502,35 @@
     .gis-cursor-pill {
       pointer-events: auto;
       background: var(--card-glass);
-      backdrop-filter: blur(14px);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
       border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 6px 12px;
+      border-radius: 9999px;
+      padding: 7px 16px;
       font-family: var(--font-mono);
       font-size: 0.75rem;
       color: var(--text);
-      box-shadow: 0 4px 16px rgba(0,0,0,0.35);
-      max-width: 380px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0,0,0,0.5);
+      max-width: 420px;
     }
     .colorbar-box {
       pointer-events: auto;
       background: var(--card-glass);
-      backdrop-filter: blur(14px);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 14px;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.35);
-      min-width: 340px;
-      max-width: 460px;
+      border-radius: 12px;
+      padding: 10px 16px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0,0,0,0.5);
+      min-width: 360px;
+      max-width: 480px;
     }
     .colorbar-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-size: 0.76rem;
-      margin-bottom: 4px;
+      margin-bottom: 6px;
     }
     .colorbar-strip {
       display: flex;
@@ -457,20 +543,21 @@
       height: 9px;
       border-radius: 999px;
       border: 1px solid var(--border);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
     }
     .lookup-map-footer {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      margin-top: 5px;
+      margin-top: 6px;
       font-size: 0.70rem;
       color: var(--muted);
     }
     .lookup-legend {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
     }
     .lookup-legend-item {
       display: inline-flex;
@@ -486,18 +573,21 @@
 
     /* Right Docked Inspector Drawer */
     .gis-inspector-drawer {
-      width: 440px;
+      width: 450px;
       min-width: 380px;
-      max-width: 480px;
+      max-width: 500px;
       height: 100%;
-      background: var(--card);
+      background: var(--card-glass);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
       border-left: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       overflow: hidden;
       position: relative;
       z-index: 35;
-      transition: width 0.2s ease, transform 0.2s ease;
+      transition: width 0.25s cubic-bezier(0.16, 1, 0.3, 1), transform 0.25s ease;
+      box-shadow: -8px 0 32px rgba(0, 0, 0, 0.45);
     }
     .gis-inspector-drawer.collapsed {
       width: 0;
@@ -506,60 +596,75 @@
       border-left-width: 0;
     }
     .drawer-header {
-      height: 42px;
+      height: 44px;
       flex-shrink: 0;
-      background: var(--card-alt);
+      background: rgba(15, 26, 51, 0.6);
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 14px;
+      padding: 0 16px;
+    }
+    [data-theme="light"] .drawer-header {
+      background: #f8fafc;
     }
     .drawer-title {
       font-size: 0.78rem;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
+      color: var(--primary);
     }
     .drawer-toggle-btn {
       position: absolute;
-      top: 12px;
-      right: 448px;
+      top: 14px;
+      right: 458px;
       z-index: 40;
       width: 28px;
       height: 28px;
-      border-radius: 6px;
+      border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--card-glass);
-      backdrop-filter: blur(12px);
+      backdrop-filter: blur(16px);
       color: var(--text);
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-      transition: all 0.2s ease;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .drawer-toggle-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      box-shadow: 0 0 12px var(--primary-glow);
     }
     .gis-inspector-drawer.collapsed ~ .drawer-toggle-btn {
-      right: 12px;
+      right: 14px;
     }
     .drawer-scroll-area {
       flex: 1;
       overflow-y: auto;
       overflow-x: hidden;
-      padding: 12px 14px 24px;
+      padding: 14px 16px 28px;
     }
 
     /* Coordinate Lookup Form & Snapping Status */
     .lookup-section-card {
-      background: var(--card-alt);
+      background: rgba(15, 26, 51, 0.55);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 10px;
       padding: 12px 14px;
       margin-bottom: 12px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    [data-theme="light"] .lookup-section-card {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
     }
     .lookup-form-grid {
       display: grid;
@@ -572,27 +677,32 @@
       font-variant-numeric: tabular-nums;
     }
     .btn-lookup {
-      background: var(--primary);
-      color: var(--primary-fg);
-      border-color: var(--primary);
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      color: #ffffff;
+      border-color: rgba(56, 189, 248, 0.5);
       grid-column: span 2;
+      box-shadow: 0 2px 10px rgba(14, 165, 233, 0.3);
     }
-    .btn-lookup:hover { opacity: 0.92; color: var(--primary-fg); }
+    .btn-lookup:hover {
+      opacity: 0.95;
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.5);
+    }
 
     .lookup-presets-wrap {
       margin-top: 10px;
       padding-top: 8px;
-      border-top: 1px solid var(--border);
+      border-top: 1px solid var(--border-subtle);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 5px;
     }
     .lookup-presets-lbl {
-      font-size: 0.70rem;
+      font-size: 0.69rem;
       font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
       color: var(--muted);
       width: 100%;
       margin-bottom: 2px;
@@ -600,96 +710,144 @@
     .lookup-chip {
       cursor: pointer;
       font-family: var(--font-sans);
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       font-weight: 600;
-      padding: 3px 8px;
+      padding: 3px 9px;
       min-height: 26px;
-      border-radius: 5px;
+      border-radius: 9999px;
       border: 1px solid var(--border);
-      background: var(--bg-surface);
-      color: var(--text);
-      transition: all 0.12s ease;
+      background: rgba(11, 19, 38, 0.65);
+      color: var(--text-secondary);
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
-    .lookup-chip:hover { border-color: var(--primary); color: var(--primary); }
-    .lookup-chip.active { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    [data-theme="light"] .lookup-chip {
+      background: #f1f5f9;
+      color: #334155;
+    }
+    .lookup-chip:hover {
+      border-color: var(--primary);
+      color: #ffffff;
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .lookup-chip.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(45, 212, 191, 0.2));
+      color: #ffffff;
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+    }
+    [data-theme="light"] .lookup-chip.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #0284c7;
+    }
 
     .lookup-error {
       background: var(--error-soft);
       color: var(--error);
       border: 1px solid var(--error);
-      border-radius: 6px;
+      border-radius: 8px;
       padding: 8px 12px;
       font-size: 0.78rem;
       font-weight: 600;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
     .lookup-status-bar {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
-      background: var(--card-alt);
+      background: rgba(15, 26, 51, 0.55);
       border: 1px solid var(--border);
-      border-radius: 7px;
+      border-radius: 10px;
       padding: 10px 12px;
       margin-bottom: 12px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    [data-theme="light"] .lookup-status-bar {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
     }
     .lookup-stat-lbl {
-      font-size: 0.68rem;
+      font-size: 0.67rem;
       font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.05em;
       color: var(--muted);
-      margin-bottom: 1px;
+      margin-bottom: 2px;
     }
     .lookup-stat-val {
-      font-size: 0.82rem;
+      font-size: 0.84rem;
       font-weight: 600;
       color: var(--text);
     }
     .lookup-badge {
       display: inline-block;
-      font-size: 0.72rem;
+      font-size: 0.70rem;
       font-weight: 600;
       padding: 1px 7px;
-      border-radius: 4px;
+      border-radius: 9999px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
     }
-    .lookup-badge.is-exact { background: var(--success-soft); color: var(--success); }
-    .lookup-badge.is-snapped { background: var(--warning-soft); color: var(--warning); }
+    .lookup-badge.is-exact { background: var(--success-soft); color: var(--success); border: 1px solid rgba(52, 211, 153, 0.3); }
+    .lookup-badge.is-snapped { background: var(--warning-soft); color: var(--warning); border: 1px solid rgba(251, 191, 36, 0.3); }
 
     /* Results Table */
     .tbl-wrap {
       overflow: auto;
       border: 1px solid var(--border);
-      border-radius: 7px;
-      background: var(--bg-surface);
+      border-radius: 10px;
+      background: rgba(7, 13, 26, 0.75);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+    [data-theme="light"] .tbl-wrap {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
     }
     table { width: 100%; border-collapse: collapse; font-size: 0.79rem; }
-    th, td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th, td { padding: 7px 10px; border-bottom: 1px solid var(--border-subtle); text-align: left; }
     th {
-      background: var(--card-alt);
+      background: rgba(15, 26, 51, 0.85);
       font-weight: 600;
-      font-size: 0.71rem;
+      font-size: 0.70rem;
       text-transform: uppercase;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.04em;
       color: var(--muted);
       position: sticky;
       top: 0;
       z-index: 2;
     }
-    .lookup-table tr[data-param] { cursor: pointer; transition: background 0.12s; }
-    .lookup-table tr[data-param]:hover { background: var(--card-alt); }
-    .lookup-table tr[data-param].is-selected { background: var(--primary-soft); }
-    .lookup-val-num { font-size: 0.88rem; font-weight: 700; color: var(--text); }
+    [data-theme="light"] th {
+      background: #f8fafc;
+    }
+    .lookup-table tr[data-param] { cursor: pointer; transition: all 0.12s ease; }
+    .lookup-table tr[data-param]:hover { background: rgba(56, 189, 248, 0.08); }
+    .lookup-table tr[data-param].is-selected {
+      background: rgba(56, 189, 248, 0.16);
+      border-left: 3px solid var(--primary);
+    }
+    .lookup-val-num { font-size: 0.88rem; font-weight: 700; color: #ffffff; }
+    [data-theme="light"] .lookup-val-num { color: #0f172a; }
     .lookup-val-num.is-na { color: var(--muted); font-weight: 600; }
-    .lookup-subline { font-size: 0.70rem; color: var(--muted); margin-top: 1px; }
+    .lookup-subline { font-size: 0.69rem; color: var(--muted); margin-top: 1px; }
 
     /* Sparkline Card */
     .spark-card {
-      background: var(--card-alt);
+      background: rgba(15, 26, 51, 0.55);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 10px;
       padding: 12px 14px;
       margin-top: 12px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    [data-theme="light"] .spark-card {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
     }
     .chart-hdr {
       display: flex;
@@ -702,34 +860,36 @@
       font-size: 0.84rem;
       font-weight: 700;
       letter-spacing: -0.01em;
+      color: var(--text);
     }
     .readout {
       font-family: var(--font-mono);
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       color: var(--muted);
     }
 
     /* OTHER TABS: FULLSCREEN LAYOUTS */
     .full-split-panel {
-      display: flex;
       width: 100%;
       height: 100%;
       overflow: hidden;
     }
     .panel-sidebar {
-      width: 360px;
+      width: 370px;
       flex-shrink: 0;
       height: 100%;
-      background: var(--card);
+      background: var(--card-glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       border-right: 1px solid var(--border);
       overflow-y: auto;
-      padding: 16px;
+      padding: 18px;
     }
     .panel-main {
       flex: 1;
       height: 100%;
       overflow-y: auto;
-      padding: 16px 20px;
+      padding: 18px 22px;
     }
 
     .kpi-grid {
@@ -740,80 +900,108 @@
       margin-bottom: 12px;
     }
     .kpi {
-      background: var(--card-alt);
+      background: rgba(15, 26, 51, 0.55);
       border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 10px 12px;
+      border-radius: 9px;
+      padding: 12px 14px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    [data-theme="light"] .kpi {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
     }
     .kpi-label { font-size: 0.72rem; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 6px; }
-    .kpi-val { font-size: 1.25rem; font-weight: 700; margin-top: 2px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .kpi-val { font-size: 1.30rem; font-weight: 700; margin-top: 2px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: #ffffff; }
+    [data-theme="light"] .kpi-val { color: #0f172a; }
     .kpi-sub { font-size: 0.72rem; color: var(--teal); margin-top: 1px; font-weight: 600; font-family: var(--font-mono); }
     .insight {
-      background: var(--primary-soft);
+      background: rgba(14, 165, 233, 0.12);
       border-left: 3px solid var(--primary);
-      padding: 8px 12px;
-      border-radius: 0 6px 6px 0;
+      padding: 9px 13px;
+      border-radius: 0 8px 8px 0;
       font-size: 0.78rem;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
+      color: var(--text-secondary);
     }
     .card {
-      background: var(--card);
+      background: var(--card-glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 14px 16px;
-      margin-bottom: 14px;
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 16px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 24px rgba(0, 0, 0, 0.4);
+    }
+    [data-theme="light"] .card {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.05);
     }
 
     /* Methodology academic layout */
     .methods-nav {
-      width: 250px;
+      width: 260px;
       flex-shrink: 0;
       height: 100%;
-      background: var(--card);
+      background: var(--card-glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       border-right: 1px solid var(--border);
       overflow-y: auto;
-      padding: 18px 14px;
+      padding: 20px 16px;
     }
     .methods-nav a {
       display: block;
-      padding: 6px 10px;
-      border-radius: 5px;
+      padding: 7px 12px;
+      border-radius: 6px;
       color: var(--muted);
       text-decoration: none;
       font-size: 0.80rem;
       font-weight: 500;
-      margin-bottom: 3px;
+      margin-bottom: 4px;
+      transition: all 0.15s ease;
     }
     .methods-nav a:hover {
       color: var(--text);
-      background: var(--card-alt);
+      background: rgba(148, 163, 184, 0.10);
     }
     .methods-content {
       flex: 1;
       height: 100%;
       overflow-y: auto;
-      padding: 24px 36px;
+      padding: 28px 40px;
       max-width: 980px;
     }
     .methods-content h3 {
-      font-size: 1.15rem;
+      font-size: 1.25rem;
       margin-top: 0;
       letter-spacing: -0.01em;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 10px;
+      color: #ffffff;
+    }
+    [data-theme="light"] .methods-content h3 {
+      color: #0f172a;
     }
     .methods-content p {
-      font-size: 0.86rem;
-      line-height: 1.6;
-      color: var(--text);
+      font-size: 0.88rem;
+      line-height: 1.65;
+      color: var(--text-secondary);
     }
     .methods-content code {
       font-family: var(--font-mono);
       font-size: 0.82rem;
-      padding: 2px 5px;
-      background: var(--card-alt);
+      padding: 3px 6px;
+      background: rgba(15, 26, 51, 0.8);
       border-radius: 4px;
       border: 1px solid var(--border);
+      color: #38bdf8;
+    }
+    [data-theme="light"] .methods-content code {
+      background: #f1f5f9;
+      color: #0284c7;
     }
 
     /* Responsive adjustments */
@@ -913,20 +1101,20 @@
             <div class="hud-header">
               <span class="hud-title">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-                Active Ocean Layer
+                Oceanographic Layers
               </span>
               <span id="lookupMapZoomReadout" class="readout mono-num">1.0×</span>
             </div>
 
             <div class="hud-row">
-              <div id="lookupCatPills" class="lookup-presets-wrap" style="margin-top:0; padding-top:0; border-top:0; margin-bottom:6px;">
-                <button type="button" class="lookup-chip active" data-cat="ALL">All (14)</button>
-                <button type="button" class="lookup-chip" data-cat="Physics">Physics</button>
-                <button type="button" class="lookup-chip" data-cat="Biology">NPP</button>
-                <button type="button" class="lookup-chip" data-cat="Acidity">pH</button>
-                <button type="button" class="lookup-chip" data-cat="Biogeochemistry">NO₃ / PO₄</button>
-                <button type="button" class="lookup-chip" data-cat="Physical Energy">Wave &amp; Energy</button>
-                <button type="button" class="lookup-chip" data-cat="Photic Optics">Sunlight / Optics</button>
+              <div id="lookupCatPills" class="lookup-presets-wrap" style="margin-top:0; padding-top:0; border-top:0; margin-bottom:8px;">
+                <button type="button" class="lookup-chip active" data-cat="ALL"><span class="cat-dot" style="background:#38bdf8"></span>All (14)</button>
+                <button type="button" class="lookup-chip" data-cat="Physics"><span class="cat-dot" style="background:#38bdf8"></span>Physics</button>
+                <button type="button" class="lookup-chip" data-cat="Biology"><span class="cat-dot" style="background:#2dd4bf"></span>Biology</button>
+                <button type="button" class="lookup-chip" data-cat="Acidity"><span class="cat-dot" style="background:#fb923c"></span>Acidity</button>
+                <button type="button" class="lookup-chip" data-cat="Biogeochemistry"><span class="cat-dot" style="background:#a855f7"></span>NO₃ / PO₄</button>
+                <button type="button" class="lookup-chip" data-cat="Physical Energy"><span class="cat-dot" style="background:#facc15"></span>Wave Energy</button>
+                <button type="button" class="lookup-chip" data-cat="Photic Optics"><span class="cat-dot" style="background:#818cf8"></span>Sunlight</button>
               </div>
               <label class="ctrl-lbl" for="heatmapParamSelect">Parameter Heatmap</label>
               <select id="heatmapParamSelect" data-testid="heatmap-param-select"></select>
@@ -966,8 +1154,8 @@
               </div>
               <div class="lookup-map-footer">
                 <div class="lookup-legend">
-                  <span class="lookup-legend-item"><span class="dot" style="background:var(--east)"></span>Query Point</span>
-                  <span class="lookup-legend-item"><span class="dot" style="background:var(--teal)"></span>Snapped Cell</span>
+                  <span class="lookup-legend-item"><span class="dot" style="background:var(--east); box-shadow:0 0 6px var(--east);"></span>Query Point</span>
+                  <span class="lookup-legend-item"><span class="dot" style="background:var(--teal); box-shadow:0 0 6px var(--teal);"></span>Snapped Cell</span>
                 </div>
                 <span>5°–25°N, 65°–90°E · CMEMS + SODA + ERA5</span>
               </div>
@@ -1018,7 +1206,7 @@
               </form>
 
               <div id="lookupPresets" class="lookup-presets-wrap">
-                <span class="lookup-presets-lbl">Coastal Presets</span>
+                <span class="lookup-presets-lbl">Coastal Shelf Presets</span>
                 <button type="button" class="lookup-chip" data-testid="lookup-preset" data-lat="22.47" data-lon="69">Okha / Kutch</button>
                 <button type="button" class="lookup-chip" data-testid="lookup-preset" data-lat="18.92" data-lon="72.75">Mumbai</button>
                 <button type="button" class="lookup-chip" data-testid="lookup-preset" data-lat="15.4" data-lon="73.75">Goa</button>
@@ -1091,7 +1279,7 @@
       <!-- TAB 2: SHELF BASIN TRENDS -->
       <div id="tab-trends" class="panel full-split-panel">
         <aside class="panel-sidebar">
-          <h3 style="margin-top:0; font-size:0.96rem; letter-spacing:-0.01em;">Basin Controls</h3>
+          <h3 style="margin-top:0; font-size:0.96rem; letter-spacing:-0.01em; color:var(--text);">Basin Controls</h3>
           <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
             <div>
               <label class="ctrl-lbl" for="catSelect">Category</label>
@@ -1123,12 +1311,12 @@
 
           <div class="kpi-grid">
             <div class="kpi">
-              <div class="kpi-label"><span class="dot" style="background:var(--west)"></span>West Coast Mean</div>
+              <div class="kpi-label"><span class="dot" style="background:var(--west); box-shadow:0 0 6px var(--west);"></span>West Coast Mean</div>
               <div id="kpiWest" class="kpi-val">—</div>
               <div id="kpiWestSub" class="kpi-sub">—</div>
             </div>
             <div class="kpi">
-              <div class="kpi-label"><span class="dot" style="background:var(--east)"></span>East Coast Mean</div>
+              <div class="kpi-label"><span class="dot" style="background:var(--east); box-shadow:0 0 6px var(--east);"></span>East Coast Mean</div>
               <div id="kpiEast" class="kpi-val">—</div>
               <div id="kpiEastSub" class="kpi-sub">—</div>
             </div>
@@ -1253,7 +1441,7 @@
       <!-- TAB 5: SCIENTIFIC METHODOLOGY -->
       <div id="tab-methods" class="panel" style="overflow:hidden;">
         <aside class="methods-nav">
-          <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--muted); margin-bottom:8px;">Contents</div>
+          <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--primary); margin-bottom:8px;">Contents</div>
           <a href="#m-shelf">1. Coastal Shelf Trimming</a>
           <a href="#m-layers">2. Depth-Weighted Integration</a>
           <a href="#m-wave">3. Tapho-Wave &amp; Energy</a>
@@ -1429,11 +1617,12 @@
 
       const ctx = canvas.getContext("2d");
       const cs = getComputedStyle(document.documentElement);
-      const cBorder = cs.getPropertyValue("--border").trim();
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      const cBorder = cs.getPropertyValue("--border-subtle").trim() || (isDark ? "rgba(148,163,184,0.12)" : "#e2e8f0");
       const cMuted = cs.getPropertyValue("--muted").trim();
       const cText = cs.getPropertyValue("--text").trim();
-      const cWest = cs.getPropertyValue("--west").trim();
-      const cEast = cs.getPropertyValue("--east").trim();
+      const cWest = cs.getPropertyValue("--west").trim() || "#38bdf8";
+      const cEast = cs.getPropertyValue("--east").trim() || "#fb923c";
 
       const dpr = window.devicePixelRatio || 1;
       const W = Math.max(300, canvas.getBoundingClientRect().width || 700);
@@ -1448,11 +1637,12 @@
       if (mode === "dual") all = all.concat(wRaw, eRaw);
       let yMin = Math.min(...all), yMax = Math.max(...all);
       const sp = (yMax - yMin) || 1;
-      yMin -= sp * 0.1; yMax += sp * 0.1;
+      yMin -= sp * 0.12; yMax += sp * 0.12;
 
       const xPos = i => pad.l + (i / Math.max(1, yrs.length - 1)) * cw;
       const yPos = v => pad.t + ch - ((v - yMin) / (yMax - yMin)) * ch;
 
+      // Soft grid
       ctx.font = "12px Fira Code, monospace";
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
       for (let g = 0; g <= 4; g++) {
@@ -1468,9 +1658,37 @@
         ctx.fillStyle = cMuted; ctx.fillText(yrs[i], xPos(i), H - pad.b + 8);
       }
 
+      // Elegant Area Fills under curves
+      function fillArea(arr, colorStart, colorEnd) {
+        ctx.save();
+        const grad = ctx.createLinearGradient(0, pad.t, 0, H - pad.b);
+        grad.addColorStop(0, colorStart);
+        grad.addColorStop(1, colorEnd);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(xPos(0), H - pad.b);
+        arr.forEach((v, idx) => ctx.lineTo(xPos(idx), yPos(v)));
+        ctx.lineTo(xPos(arr.length - 1), H - pad.b);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (isDark) {
+        fillArea(wArr, "rgba(56, 189, 248, 0.20)", "rgba(56, 189, 248, 0.00)");
+        fillArea(eArr, "rgba(251, 146, 60, 0.16)", "rgba(251, 146, 60, 0.00)");
+      } else {
+        fillArea(wArr, "rgba(2, 132, 199, 0.15)", "rgba(2, 132, 199, 0.00)");
+        fillArea(eArr, "rgba(234, 88, 12, 0.12)", "rgba(234, 88, 12, 0.00)");
+      }
+
       function strokeLine(arr, color, dashed=false) {
         ctx.save();
-        ctx.strokeStyle = color; ctx.lineWidth = dashed ? 1.5 : 2.4;
+        ctx.strokeStyle = color; ctx.lineWidth = dashed ? 1.6 : 2.5;
+        if (!dashed && isDark) {
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 6;
+        }
         if (dashed) ctx.setLineDash([5,4]);
         ctx.beginPath();
         arr.forEach((v, idx) => idx === 0 ? ctx.moveTo(xPos(idx), yPos(v)) : ctx.lineTo(xPos(idx), yPos(v)));
@@ -1487,11 +1705,19 @@
 
       if (mainHover >= 0 && mainHover < yrs.length) {
         const hx = xPos(mainHover);
-        ctx.strokeStyle = cText; ctx.globalAlpha = 0.35; ctx.lineWidth = 1;
+        ctx.save();
+        ctx.strokeStyle = cText; ctx.globalAlpha = 0.4; ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
         ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, H - pad.b); ctx.stroke();
-        ctx.globalAlpha = 1;
+        ctx.restore();
+
         [[wArr[mainHover], cWest], [eArr[mainHover], cEast]].forEach(([v, col]) => {
-          ctx.fillStyle = col; ctx.beginPath(); ctx.arc(hx, yPos(v), 4.5, 0, Math.PI*2); ctx.fill();
+          ctx.save();
+          ctx.shadowColor = col; ctx.shadowBlur = 8;
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(hx, yPos(v), 5, 0, Math.PI*2); ctx.fill();
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.restore();
         });
         document.getElementById("mainReadout").textContent =
           `${yrs[mainHover]}: West = ${wArr[mainHover].toFixed(p.dec)} | East = ${eArr[mainHover].toFixed(p.dec)} ${p.unit}`;
@@ -1546,7 +1772,8 @@
       const ctx = canvas.getContext("2d");
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const cs = getComputedStyle(document.documentElement);
-      const cBorder = cs.getPropertyValue("--border").trim();
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      const cBorder = cs.getPropertyValue("--border-subtle").trim() || "rgba(148,163,184,0.12)";
       const cMuted = cs.getPropertyValue("--muted").trim();
       const cText = cs.getPropertyValue("--text").trim();
 
@@ -1573,16 +1800,25 @@
       D.stations.forEach(s => {
         const x = xOf(s.lon), y = yOf(s.lat);
         const t = Math.max(0, Math.min(1, (s.mean_ph - phMin) / (phMax - phMin)));
-        const r = Math.round(194 * (1 - t) + 15 * t);
-        const g = Math.round(65 * (1 - t) + 118 * t);
-        const b = Math.round(12 * (1 - t) + 110 * t);
-        ctx.fillStyle = `rgb(${r},${g},${b})`;
-        ctx.beginPath(); ctx.arc(x, y, s.id === selId ? 8 : 5.5, 0, Math.PI * 2); ctx.fill();
+        const r = Math.round(251 * (1 - t) + 45 * t);
+        const g = Math.round(146 * (1 - t) + 212 * t);
+        const b = Math.round(60 * (1 - t) + 191 * t);
+        const color = `rgb(${r},${g},${b})`;
+
+        ctx.save();
         if (s.id === selId) {
-          ctx.strokeStyle = cText; ctx.lineWidth = 2; ctx.stroke();
+          ctx.shadowColor = color; ctx.shadowBlur = 12;
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = color;
+          ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = cText; ctx.font = "600 12px Fira Sans, sans-serif"; ctx.textAlign = "left";
-          ctx.fillText(s.name, x + 10, y + 4);
+          ctx.fillText(s.name, x + 12, y + 4);
+        } else {
+          ctx.fillStyle = color;
+          ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
         }
+        ctx.restore();
       });
     }
 
@@ -1625,9 +1861,10 @@
       const ctx = canvas.getContext("2d");
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const cs = getComputedStyle(document.documentElement);
-      const cBorder = cs.getPropertyValue("--border").trim();
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      const cBorder = cs.getPropertyValue("--border-subtle").trim() || "rgba(148,163,184,0.12)";
       const cMuted = cs.getPropertyValue("--muted").trim();
-      const cTeal = cs.getPropertyValue("--teal").trim();
+      const cTeal = cs.getPropertyValue("--teal").trim() || "#2dd4bf";
 
       const pad = { l: 54, r: 16, t: 16, b: 26 };
       const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
@@ -1646,9 +1883,30 @@
       for (let i = 0; i < yrs.length; i += 6) {
         ctx.fillStyle = cMuted; ctx.fillText(yrs[i], xPos(i), H - 8);
       }
-      ctx.strokeStyle = cTeal; ctx.lineWidth = 2.4; ctx.beginPath();
+
+      // Gradient area fill
+      ctx.save();
+      const stGrad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ch);
+      stGrad.addColorStop(0, isDark ? "rgba(45, 212, 191, 0.28)" : "rgba(15, 118, 110, 0.20)");
+      stGrad.addColorStop(1, isDark ? "rgba(45, 212, 191, 0.00)" : "rgba(15, 118, 110, 0.00)");
+      ctx.fillStyle = stGrad;
+      ctx.beginPath();
+      ctx.moveTo(xPos(0), pad.t + ch);
+      arr.forEach((v, i) => ctx.lineTo(xPos(i), yPos(v)));
+      ctx.lineTo(xPos(arr.length - 1), pad.t + ch);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.strokeStyle = cTeal; ctx.lineWidth = 2.4;
+      if (isDark) {
+        ctx.shadowColor = cTeal; ctx.shadowBlur = 6;
+      }
+      ctx.beginPath();
       arr.forEach((v, i) => i === 0 ? ctx.moveTo(xPos(i), yPos(v)) : ctx.lineTo(xPos(i), yPos(v)));
       ctx.stroke();
+      ctx.restore();
     }
 
     // TAB 4: FULL DATA TABLE

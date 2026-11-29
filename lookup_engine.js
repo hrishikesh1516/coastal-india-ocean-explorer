@@ -831,6 +831,20 @@
       }
     }
 
+    // Coastal Shelf Bathymetry Aura (5-50m shelf fringe)
+    ctx.save();
+    ctx.strokeStyle = isDark ? "rgba(45, 212, 191, 0.20)" : "rgba(14, 165, 233, 0.22)";
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    drawPoly(ctx, INDIA_COAST_POLY, geom);
+    ctx.stroke();
+    ctx.strokeStyle = isDark ? "rgba(56, 189, 248, 0.12)" : "rgba(14, 165, 233, 0.12)";
+    ctx.lineWidth = 20;
+    drawPoly(ctx, INDIA_COAST_POLY, geom);
+    ctx.stroke();
+    ctx.restore();
+
     // Land polygons
     ctx.fillStyle = cLand;
     ctx.strokeStyle = cLandStroke;
@@ -932,16 +946,17 @@
           ctx.restore();
 
           if (inPlot) {
-            // Entered diamond marker
+            // Entered diamond marker with glowing pin
             ctx.save();
+            if (isDark) { ctx.shadowColor = cEast; ctx.shadowBlur = 10; }
             ctx.fillStyle = cEast;
-            ctx.strokeStyle = cCard;
-            ctx.lineWidth = 2;
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1.8;
             ctx.beginPath();
-            ctx.moveTo(ep.x, ep.y - 7);
-            ctx.lineTo(ep.x + 7, ep.y);
-            ctx.lineTo(ep.x, ep.y + 7);
-            ctx.lineTo(ep.x - 7, ep.y);
+            ctx.moveTo(ep.x, ep.y - 7.5);
+            ctx.lineTo(ep.x + 7.5, ep.y);
+            ctx.lineTo(ep.x, ep.y + 7.5);
+            ctx.lineTo(ep.x - 7.5, ep.y);
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
@@ -986,18 +1001,25 @@
         }
       }
 
-      // Snapped Ocean Marker
+      // Snapped Ocean Marker (Luminous Radar Target Reticle)
       ctx.save();
+      if (isDark) { ctx.shadowColor = cTeal; ctx.shadowBlur = 12; }
       ctx.fillStyle = cHalo;
       ctx.beginPath();
-      ctx.arc(sp.x, sp.y, 13, 0, Math.PI * 2);
+      ctx.arc(sp.x, sp.y, 14, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = cTeal;
-      ctx.strokeStyle = cCard;
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = cTeal;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(sp.x, sp.y, 6.2, 0, Math.PI * 2);
+      ctx.arc(sp.x, sp.y, 9.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = cTeal;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, 5.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
@@ -1176,34 +1198,52 @@
 
     // Break polyline cleanly on null or non-contiguous year gaps (e.g. cmip6_npp 2010-2014)
     sparkState.points = [];
-    ctx.save();
-    ctx.strokeStyle = cPrimary;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    let penDown = false;
-    let prevValidYear = null;
-
     for (let i = 0; i < years.length; i++) {
       const yr = years[i];
       const v = series[i];
       const finite = v !== null && v !== undefined && typeof v === "number" && Number.isFinite(v);
       const px = xOfYear(yr);
-      if (!finite) {
-        penDown = false;
-        prevValidYear = null;
-        sparkState.points.push({ yr, v: null, x: px, y: null });
-        continue;
+      const py = finite ? yOfVal(v) : null;
+      sparkState.points.push({ yr, v: finite ? v : null, x: px, y: py });
+    }
+
+    // Area fill under sparkline curve
+    const validPts = sparkState.points.filter(p => p.v !== null);
+    if (validPts.length > 1) {
+      ctx.save();
+      const sGrad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ch);
+      sGrad.addColorStop(0, isDark ? "rgba(56, 189, 248, 0.28)" : "rgba(2, 132, 199, 0.20)");
+      sGrad.addColorStop(1, isDark ? "rgba(56, 189, 248, 0.00)" : "rgba(2, 132, 199, 0.00)");
+      ctx.fillStyle = sGrad;
+      ctx.beginPath();
+      ctx.moveTo(validPts[0].x, pad.t + ch);
+      for (let i = 0; i < sparkState.points.length; i++) {
+        const pt = sparkState.points[i];
+        if (pt.v !== null) ctx.lineTo(pt.x, pt.y);
       }
-      const py = yOfVal(v);
-      sparkState.points.push({ yr, v, x: px, y: py });
-      const yearGap = prevValidYear !== null && yr - prevValidYear > 1;
-      if (!penDown || yearGap) {
-        ctx.moveTo(px, py);
-        penDown = true;
-      } else {
-        ctx.lineTo(px, py);
-      }
-      prevValidYear = yr;
+      ctx.lineTo(validPts[validPts.length - 1].x, pad.t + ch);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.strokeStyle = cPrimary;
+    ctx.lineWidth = 2.4;
+    if (isDark) {
+      ctx.shadowColor = cPrimary;
+      ctx.shadowBlur = 6;
+    }
+    ctx.beginPath();
+    let penDown2 = false;
+    let prevValidYear2 = null;
+    for (let i = 0; i < sparkState.points.length; i++) {
+      const pt = sparkState.points[i];
+      if (pt.v === null) { penDown2 = false; prevValidYear2 = null; continue; }
+      const gap = prevValidYear2 !== null && pt.yr - prevValidYear2 > 1;
+      if (!penDown2 || gap) { ctx.moveTo(pt.x, pt.y); penDown2 = true; }
+      else { ctx.lineTo(pt.x, pt.y); }
+      prevValidYear2 = pt.yr;
     }
     ctx.stroke();
     ctx.restore();
