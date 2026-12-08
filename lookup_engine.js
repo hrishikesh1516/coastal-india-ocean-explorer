@@ -346,10 +346,108 @@
     showGrid: false,
     showHeatmap: true,
     showLabels: true,
+    showTerrain: true,
+    showRivers: true,
+    showBeaches: true,
   };
 
   let lLookupMap = null;
   let lLookupLabelsLayer = null;
+  let lLookupHillshadeLayer = null;
+  let lLookupTerrainGroup = null;
+  let lLookupRiversGroup = null;
+  let lLookupBeachesGroup = null;
+
+  function beachStyleForCat(cat) {
+    const map = {
+      sand: { color: "#fbbf24", fill: "#fbbf24" },
+      dissipative: { color: "#fde047", fill: "#facc15" },
+      black_sand: { color: "#cbd5e1", fill: "#334155" },
+      rocky: { color: "#fca5a5", fill: "#ef4444" },
+      shingle: { color: "#fdba74", fill: "#f97316" },
+      mudflat: { color: "#c4b5fd", fill: "#8b5cf6" },
+      spit: { color: "#7dd3fc", fill: "#0ea5e9" },
+      coral: { color: "#5eead4", fill: "#14b8a6" },
+      untagged: { color: "#e2e8f0", fill: "#64748b" },
+    };
+    return map[cat] || map.untagged;
+  }
+
+  function renderLookupGeographicOverlays() {
+    if (!lLookupMap || typeof globalScope.L === "undefined") return;
+    const L = globalScope.L;
+
+    if (lLookupTerrainGroup) {
+      lLookupTerrainGroup.clearLayers();
+      const terrain = globalScope.WEST_TERRAIN || { regions: [], peaks: [] };
+      (terrain.regions || []).forEach((reg) => {
+        (reg.rings || []).forEach((ring) => {
+          L.polygon(ring, {
+            color: "#f59e0b",
+            weight: 1.4,
+            dashArray: "5 4",
+            fillColor: "#f59e0b",
+            fillOpacity: 0.08,
+            interactive: false,
+          }).addTo(lLookupTerrainGroup);
+        });
+      });
+      (terrain.peaks || []).forEach((pk) => {
+        const icon = L.divIcon({
+          className: "terrain-peak-pin",
+          iconSize: [13, 13],
+          iconAnchor: [6.5, 6.5],
+          html: `<svg width="13" height="13" viewBox="0 0 14 14"><polygon points="7,1 13,12 1,12" fill="#f59e0b" stroke="#09111f" stroke-width="1.3"/></svg>`,
+        });
+        L.marker([pk.lat, pk.lon], { icon, interactive: false }).addTo(lLookupTerrainGroup);
+      });
+    }
+
+    if (lLookupRiversGroup) {
+      lLookupRiversGroup.clearLayers();
+      const rivers = (globalScope.COASTAL_RIVERS && globalScope.COASTAL_RIVERS.rivers)
+        || (globalScope.EAST_COAST_RIVERS && globalScope.EAST_COAST_RIVERS.rivers)
+        || [];
+      rivers.forEach((river) => {
+        const isWest = river.coast === "west";
+        const mainCol = isWest ? "#34d399" : "#38bdf8";
+        const mouthCol = isWest ? "#10b981" : "#0ea5e9";
+        (river.segments || []).forEach((seg) => {
+          if (!seg || seg.length < 2) return;
+          L.polyline(seg, { color: "#09111f", weight: 3.6, opacity: 0.72, interactive: false }).addTo(lLookupRiversGroup);
+          L.polyline(seg, { color: mainCol, weight: 2.0, opacity: 0.88, interactive: false }).addTo(lLookupRiversGroup);
+        });
+        if (river.mouth && river.mouth.length === 2) {
+          const diamond = L.divIcon({
+            className: "river-mouth-pin",
+            iconSize: [11, 11],
+            iconAnchor: [5.5, 5.5],
+            html: `<svg width="11" height="11" viewBox="0 0 14 14"><polygon points="7,1 13,7 7,13 1,7" fill="${mouthCol}" stroke="#ffffff" stroke-width="1.5"/></svg>`,
+          });
+          L.marker(river.mouth, { icon: diamond, interactive: false }).addTo(lLookupRiversGroup);
+        }
+      });
+    }
+  }
+
+  function syncLookupBeachesForZoom(lZoom) {
+    if (!lLookupMap || !lLookupBeachesGroup || typeof globalScope.L === "undefined") return;
+    lLookupBeachesGroup.clearLayers();
+    if (!uiState.showBeaches || lZoom < 11) return;
+
+    const L = globalScope.L;
+    const beaches = (globalScope.COASTAL_BEACHES && globalScope.COASTAL_BEACHES.beaches) || [];
+    beaches.forEach((b) => {
+      const st = beachStyleForCat(b.category);
+      const icon = L.divIcon({
+        className: "beach-type-pin",
+        iconSize: [14, 14],
+        iconAnchor: [7, 7],
+        html: `<div style="width:12px;height:12px;border-radius:3px;transform:rotate(45deg);background:${st.fill};border:2px solid ${st.color};box-shadow:0 1px 5px rgba(0,0,0,0.75);"></div>`,
+      });
+      L.marker([b.lat, b.lon], { icon, interactive: false }).addTo(lLookupBeachesGroup);
+    });
+  }
 
   function initLookupSatelliteMap() {
     if (lLookupMap || typeof globalScope.L === "undefined") return;
@@ -370,35 +468,57 @@
       boxZoom: false,
       keyboard: false,
       touchZoom: false,
+      preferCanvas: true,
     });
 
     L.tileLayer(
       "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
       {
         maxZoom: 19,
+        maxNativeZoom: 18,
         attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
       }
     ).addTo(lLookupMap);
+
+    lLookupHillshadeLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}",
+      {
+        maxZoom: 16,
+        maxNativeZoom: 15,
+        opacity: 0.42,
+      }
+    );
 
     lLookupLabelsLayer = L.tileLayer(
       "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
       {
         maxZoom: 19,
+        maxNativeZoom: 16,
         pane: "overlayPane",
       }
     );
-    if (uiState.showLabels) {
-      lLookupLabelsLayer.addTo(lLookupMap);
-    }
+
+    lLookupTerrainGroup = L.layerGroup();
+    lLookupRiversGroup = L.layerGroup();
+    lLookupBeachesGroup = L.layerGroup().addTo(lLookupMap);
+
+    renderLookupGeographicOverlays();
+    syncLookupSatelliteLayers();
   }
 
-  function syncLookupSatelliteLabels() {
-    if (!lLookupMap || !lLookupLabelsLayer) return;
-    if (uiState.showLabels) {
-      if (!lLookupMap.hasLayer(lLookupLabelsLayer)) lLookupMap.addLayer(lLookupLabelsLayer);
-    } else if (lLookupMap.hasLayer(lLookupLabelsLayer)) {
-      lLookupMap.removeLayer(lLookupLabelsLayer);
-    }
+  function syncLookupSatelliteLayers() {
+    if (!lLookupMap) return;
+    const sync = (on, layer) => {
+      if (!layer) return;
+      if (on && !lLookupMap.hasLayer(layer)) lLookupMap.addLayer(layer);
+      if (!on && lLookupMap.hasLayer(layer)) lLookupMap.removeLayer(layer);
+    };
+    sync(uiState.showLabels, lLookupLabelsLayer);
+    sync(uiState.showTerrain, lLookupHillshadeLayer);
+    sync(uiState.showTerrain, lLookupTerrainGroup);
+    sync(uiState.showRivers, lLookupRiversGroup);
+    const lZoom = lLookupMap.getZoom();
+    syncLookupBeachesForZoom(lZoom);
   }
 
   // Scientific multi-stop colormaps matching Biotic-Abiotic (plasma, viridis, cividis, magma, turbo, ocean)
@@ -598,7 +718,7 @@
   const MAP_PAD = { l: 0, r: 0, t: 0, b: 0 };
   const DEFAULT_VIEW = { zoom: 1.0, centerLon: 77.5, centerLat: 15.0 };
   const MIN_ZOOM = 1.0;
-  const MAX_ZOOM = 64.0;
+  const MAX_ZOOM = 4096.0;
 
   function mercYDeg(lat) {
     const cl = Math.max(-85.05, Math.min(85.05, lat));
@@ -800,6 +920,7 @@
       const lZoom = Math.log2((geom.scale * 360.0) / 256.0);
       lLookupMap.invalidateSize(false);
       lLookupMap.setView([mapState.centerLat, mapState.centerLon], lZoom, { animate: false });
+      syncLookupBeachesForZoom(lZoom);
     }
 
     // Clipped plot region
@@ -913,7 +1034,8 @@
         ctx.save();
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = "high";
-        ctx.globalAlpha = hasSatellite ? 0.72 : 1.0;
+        const lZoomAlpha = hasSatellite ? Math.log2((geom.scale * 360.0) / 256.0) : 5.3;
+        ctx.globalAlpha = hasSatellite ? (lZoomAlpha >= 11 ? 0.36 : (lZoomAlpha >= 8 ? 0.54 : 0.72)) : 1.0;
         ctx.drawImage(offscreenHeatmap, xL, yTop, xR - xL, yBot - yTop);
         ctx.restore();
       }
@@ -1920,10 +2042,40 @@
       if (cursorEl && isPointInPlot(mx, my, geom)) {
         const geo = unprojectGeo(mx, my, geom);
         const hmHit = uiState.showHeatmap ? getHeatmapValueAt(geo.lat, geo.lon) : null;
+        let featureTip = "";
+        const lZoom = lLookupMap ? lLookupMap.getZoom() : 5.5;
+        if (uiState.showBeaches && lZoom >= 11 && globalScope.COASTAL_BEACHES) {
+          for (const b of globalScope.COASTAL_BEACHES.beaches || []) {
+            const p = projectGeo(b.lat, b.lon, geom);
+            if (Math.hypot(p.x - mx, p.y - my) < 16) {
+              featureTip = ` · ${b.name} (${b.type})`;
+              break;
+            }
+          }
+        }
+        if (!featureTip && uiState.showTerrain && globalScope.WEST_TERRAIN) {
+          for (const pk of globalScope.WEST_TERRAIN.peaks || []) {
+            const p = projectGeo(pk.lat, pk.lon, geom);
+            if (Math.hypot(p.x - mx, p.y - my) < 14) {
+              featureTip = ` · ▲ ${pk.name} (${pk.elev_m} m)`;
+              break;
+            }
+          }
+        }
+        if (!featureTip && uiState.showRivers && globalScope.COASTAL_RIVERS) {
+          for (const rv of globalScope.COASTAL_RIVERS.rivers || []) {
+            if (!rv.mouth) continue;
+            const p = projectGeo(rv.mouth[0], rv.mouth[1], geom);
+            if (Math.hypot(p.x - mx, p.y - my) < 14) {
+              featureTip = ` · ${rv.name} Mouth (${rv.estuary})`;
+              break;
+            }
+          }
+        }
         if (hmHit) {
-          cursorEl.textContent = `${formatCoordPair(geo.lat, geo.lon)} · ${hmHit.hm.key}: ${hmHit.val.toFixed(hmHit.hm.decimals)} ${hmHit.hm.unit}`;
+          cursorEl.textContent = `${formatCoordPair(geo.lat, geo.lon)} · ${hmHit.hm.key}: ${hmHit.val.toFixed(hmHit.hm.decimals)} ${hmHit.hm.unit}${featureTip}`;
         } else {
-          cursorEl.textContent = `Cursor: ${formatCoordPair(geo.lat, geo.lon)}`;
+          cursorEl.textContent = `Cursor: ${formatCoordPair(geo.lat, geo.lon)}${featureTip || (lZoom < 11 ? " (Z11+ shows beach types)" : "")}`;
         }
       }
     });
@@ -2171,7 +2323,34 @@
       lblToggle.checked = uiState.showLabels;
       lblToggle.addEventListener("change", () => {
         uiState.showLabels = Boolean(lblToggle.checked);
-        syncLookupSatelliteLabels();
+        syncLookupSatelliteLayers();
+      });
+    }
+
+    const trToggle = document.getElementById("lookupTerrainToggle");
+    if (trToggle) {
+      trToggle.checked = uiState.showTerrain;
+      trToggle.addEventListener("change", () => {
+        uiState.showTerrain = Boolean(trToggle.checked);
+        syncLookupSatelliteLayers();
+      });
+    }
+
+    const rvToggle = document.getElementById("lookupRiversToggle");
+    if (rvToggle) {
+      rvToggle.checked = uiState.showRivers;
+      rvToggle.addEventListener("change", () => {
+        uiState.showRivers = Boolean(rvToggle.checked);
+        syncLookupSatelliteLayers();
+      });
+    }
+
+    const bchToggle = document.getElementById("lookupBeachesToggle");
+    if (bchToggle) {
+      bchToggle.checked = uiState.showBeaches;
+      bchToggle.addEventListener("change", () => {
+        uiState.showBeaches = Boolean(bchToggle.checked);
+        syncLookupSatelliteLayers();
       });
     }
 

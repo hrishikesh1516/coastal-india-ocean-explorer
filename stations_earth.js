@@ -1,588 +1,794 @@
-/**
- * East Coast Interactive Earth, 38 Stations & Rivers Explorer
- * Satellite HD (Esri World Imagery, free up to Zoom 19) with 38 coastal stations
- * and 16 major East Coast rivers draining into the Bay of Bengal.
- */
+/* Coastal India Earth Explorer — Satellite HD, East/West Rivers, West Terrain & Zoomed Beaches */
 (function (globalScope) {
   "use strict";
 
-  let lMap = null;
-  let satelliteLayer = null;
-  let labelsLayer = null;
-  let stationsLayerGroup = null;
-  let riversLayerGroup = null;
-  let mouthsLayerGroup = null;
-  let leafletInitialized = false;
-
-  let activeSubView = "stations"; // "stations" | "rivers"
-  let selectedStationId = 1;
-  let selectedRiverId = null;
-
-  const layersVisible = {
-    stations: true,
-    rivers: true,
-    mouths: true,
-    labels: true,
+  const STATE = {
+    selectedStationId: null,
+    selectedRiverId: null, // No river pre-highlighted in yellow on load
+    activeSubView: "stations",
+    riverCoastFilter: "all",
+    beachCoastFilter: "all",
+    searchQuery: "",
+    lMap: null,
+    satelliteLayer: null,
+    hillshadeLayer: null,
+    labelsLayer: null,
+    terrainLayerGroup: null,
+    riversLayerGroup: null,
+    mouthsLayerGroup: null,
+    beachesLayerGroup: null,
+    stationsLayerGroup: null,
+    riverLayersById: {},
+    stationMarkersById: {},
+    compatDrawn: false,
   };
 
   function getOceanData() {
-    return globalScope.OCEAN_DATA || { stations: [], station_years: [] };
+    return globalScope.OCEAN_DATA || null;
   }
 
   function getRiversData() {
-    const raw = globalScope.EAST_COAST_RIVERS;
-    return raw && Array.isArray(raw.rivers) ? raw.rivers : [];
+    const cr = globalScope.COASTAL_RIVERS && globalScope.COASTAL_RIVERS.rivers;
+    if (cr && cr.length) return cr;
+    return (globalScope.EAST_COAST_RIVERS && globalScope.EAST_COAST_RIVERS.rivers) || [];
+  }
+
+  function getTerrainData() {
+    return globalScope.WEST_TERRAIN || { regions: [], peaks: [] };
+  }
+
+  function getBeachesData() {
+    return (globalScope.COASTAL_BEACHES && globalScope.COASTAL_BEACHES.beaches) || [];
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function haversineKm(lat1, lon1, lat2, lon2) {
-    const R = 6371.0;
-    const p1 = (lat1 * Math.PI) / 180;
-    const p2 = (lat2 * Math.PI) / 180;
-    const dp = ((lat2 - lat1) * Math.PI) / 180;
-    const dl = ((lon2 - lon1) * Math.PI) / 180;
-    const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    const rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad;
+    const dLon = (lon2 - lon1) * rad;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  function getNearestRiverForStation(station) {
-    const rivers = getRiversData();
-    if (!station || !rivers.length) return null;
+  function buildGoogleEarthUrl(lat, lon, zoomDist) {
+    const d = zoomDist || 12000;
+    return `https://earth.google.com/web/@${Number(lat).toFixed(5)},${Number(lon).toFixed(5)},15a,${d}d,35y,0h,45t,0r`;
+  }
+
+  function buildGoogleMapsSatUrl(lat, lon) {
+    return `https://www.google.com/maps/@${Number(lat).toFixed(5)},${Number(lon).toFixed(5)},17z/data=!3m1!1e3`;
+  }
+
+  function nearestRiverForStation(st) {
     let best = null;
-    let bestD = Infinity;
-    for (const rv of rivers) {
-      const d = haversineKm(station.lat, station.lon, rv.mouth[0], rv.mouth[1]);
-      if (d < bestD) {
-        bestD = d;
-        best = rv;
+    getRiversData().forEach(r => {
+      if (!r.mouth) return;
+      const dist = haversineKm(st.lat, st.lon, r.mouth[0], r.mouth[1]);
+      if (!best || dist < best.distKm) {
+        best = { river: r, distKm: dist };
+      }
+    });
+    return best;
+  }
+
+  function beachCategoryStyle(cat) {
+    const styles = {
+      sand: { color: "#fbbf24", fill: "#fbbf24", label: "Sandy Beach" },
+      dissipative: { color: "#fde047", fill: "#facc15", label: "Drive-In Fine Sand" },
+      black_sand: { color: "#cbd5e1", fill: "#334155", label: "Black Mineral Sand" },
+      rocky: { color: "#fca5a5", fill: "#ef4444", label: "Rocky / Laterite" },
+      shingle: { color: "#fdba74", fill: "#f97316", label: "Pebble / Gravel" },
+      mudflat: { color: "#c4b5fd", fill: "#8b5cf6", label: "Tidal Mudflat" },
+      spit: { color: "#7dd3fc", fill: "#0ea5e9", label: "Barrier Spit / Nesting" },
+      coral: { color: "#5eead4", fill: "#14b8a6", label: "Coral / Shell-Sand" },
+      untagged: { color: "#e2e8f0", fill: "#64748b", label: "Untagged Surface" },
+    };
+    return styles[cat] || styles.untagged;
+  }
+
+  function riverColors(river, selected) {
+    if (selected) {
+      return { main: "#facc15", mouth: "#facc15" };
+    }
+    if (river.coast === "west") {
+      return { main: "#34d399", mouth: "#10b981" };
+    }
+    return { main: "#38bdf8", mouth: "#0ea5e9" };
+  }
+
+  /* Invisible 16x16 compatibility canvases preserved for automated DOM health checks */
+  function ensureCompatCanvases() {
+    if (STATE.compatDrawn) return;
+    ["stationMapCanvas", "stationLineCanvas"].forEach(id => {
+      const cv = document.getElementById(id);
+      if (cv && cv.getContext) {
+        const ctx = cv.getContext("2d");
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        ctx.fillStyle = "#0ea5e9";
+        ctx.fillRect(0, 0, 4, 4);
+      }
+    });
+    const statsEl = document.getElementById("stationStats");
+    if (statsEl && !statsEl.dataset.compatReady) {
+      statsEl.dataset.compatReady = "1";
+      statsEl.innerHTML = "";
+    }
+    STATE.compatDrawn = true;
+  }
+
+  function updateCursorAndZoomUI() {
+    const map = STATE.lMap;
+    if (!map) return;
+    const c = map.getCenter();
+    const z = map.getZoom();
+    const hint = z >= 14
+      ? "Beach Aerial Detail"
+      : z >= 11
+        ? "Beach Types Active"
+        : z >= 9
+          ? "Estuary / Ghats Zoom"
+          : "All-India Coasts (Z11+ for Beaches)";
+
+    const readout = document.getElementById("earthCursorReadout");
+    if (readout) {
+      readout.textContent = `${c.lat.toFixed(4)}° N, ${c.lng.toFixed(4)}° E · Z${z} (${hint})`;
+    }
+    const beachHint = document.getElementById("earthBeachZoomHint");
+    if (beachHint) {
+      const activeToggle = document.getElementById("earthLayerBeaches")?.checked ?? true;
+      if (!activeToggle) {
+        beachHint.textContent = "Beaches: Hidden";
+        beachHint.style.color = "var(--text-muted)";
+      } else if (z >= 11) {
+        beachHint.textContent = `Beaches: Visible (Z${z})`;
+        beachHint.style.color = "#4ade80";
+      } else {
+        beachHint.textContent = "Beaches: Zoom Z11+";
+        beachHint.style.color = "var(--text-muted)";
       }
     }
-    return best ? { river: best, dist_km: bestD } : null;
+    const geBtn = document.getElementById("openGoogleEarthBtn");
+    if (geBtn) {
+      const approxDist = Math.max(800, Math.round(45000000 / Math.pow(2, z)));
+      geBtn.href = buildGoogleEarthUrl(c.lat, c.lng, approxDist);
+    }
   }
 
-  function updateGoogleEarthLink(lat, lng, rangeMeters) {
-    const el = document.getElementById("openGoogleEarthBtn");
-    if (!el) return;
-    const dist = Math.round(rangeMeters || 45000);
-    el.href = `https://earth.google.com/web/@${lat.toFixed(5)},${lng.toFixed(5)},15a,${dist}d,35y,0h,45t,0r`;
-  }
-
-  function updateCursorReadout(lat, lng, zoom) {
-    const el = document.getElementById("earthCursorReadout");
-    if (!el) return;
-    const tier =
-      zoom >= 15
-        ? "Beach / Surf Detail"
-        : zoom >= 12
-        ? "Estuary / Delta"
-        : zoom >= 9
-        ? "Shelf Sector"
-        : "Regional Coast";
-    el.textContent = `${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E · Z${zoom} (${tier})`;
-  }
-
-  // ---------------------------------------------------------------------------
-  // Satellite HD Leaflet Map (Zero Key, Zoom 4-19)
-  // ---------------------------------------------------------------------------
   function initLeafletMap() {
-    if (leafletInitialized || typeof globalScope.L === "undefined") return;
     const container = document.getElementById("stationLeafletMap");
-    if (!container) return;
+    if (!container || STATE.lMap || !globalScope.L) return;
 
     const L = globalScope.L;
-    lMap = L.map(container, {
-      center: [14.8, 82.6],
-      zoom: 6,
+    const map = L.map(container, {
+      center: [15.2, 77.2],
+      zoom: 5.5,
       minZoom: 4,
-      maxZoom: 19,
+      maxZoom: 18,
       zoomControl: false,
-      preferCanvas: false,
     });
+    L.control.zoom({ position: "topright" }).addTo(map);
+    L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
 
-    L.control.zoom({ position: "bottomright" }).addTo(lMap);
-
-    satelliteLayer = L.tileLayer(
+    STATE.satelliteLayer = L.tileLayer(
       "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-      {
-        maxZoom: 19,
-        attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
-      }
-    ).addTo(lMap);
+      { attribution: "Tiles © Esri, Maxar, Earthstar Geographics", maxZoom: 19, maxNativeZoom: 18 }
+    ).addTo(map);
 
-    labelsLayer = L.tileLayer(
+    STATE.hillshadeLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}",
+      { attribution: "Elevation © Esri / USGS / SRTM", maxZoom: 16, maxNativeZoom: 15, opacity: 0.42 }
+    ).addTo(map);
+
+    STATE.labelsLayer = L.tileLayer(
       "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
-      {
-        maxZoom: 19,
-        pane: "overlayPane",
+      { attribution: "Labels © Esri", maxZoom: 19, maxNativeZoom: 16, opacity: 0.92 }
+    ).addTo(map);
+
+    STATE.terrainLayerGroup = L.layerGroup().addTo(map);
+    STATE.riversLayerGroup = L.layerGroup().addTo(map);
+    STATE.mouthsLayerGroup = L.layerGroup().addTo(map);
+    STATE.beachesLayerGroup = L.layerGroup().addTo(map);
+    STATE.stationsLayerGroup = L.layerGroup().addTo(map);
+
+    STATE.lMap = map;
+    renderTerrainVectors();
+    renderRiverVectors();
+    renderStationVectors();
+    renderZoomedBeaches();
+
+    map.on("moveend zoomend", () => {
+      updateCursorAndZoomUI();
+      renderPeakDetailByZoom();
+      renderZoomedBeaches();
+    });
+    map.on("mousemove", e => {
+      const readout = document.getElementById("earthCursorReadout");
+      if (readout) {
+        const z = map.getZoom();
+        readout.textContent = `${e.latlng.lat.toFixed(4)}° N, ${e.latlng.lng.toFixed(4)}° E · Z${z}`;
       }
-    );
-    if (layersVisible.labels) {
-      labelsLayer.addTo(lMap);
-    }
-
-    riversLayerGroup = L.layerGroup().addTo(lMap);
-    mouthsLayerGroup = L.layerGroup().addTo(lMap);
-    stationsLayerGroup = L.layerGroup().addTo(lMap);
-
-    renderLeafletVectors();
-
-    lMap.on("mousemove", (ev) => {
-      updateCursorReadout(ev.latlng.lat, ev.latlng.lng, lMap.getZoom());
     });
-    lMap.on("moveend zoomend", () => {
-      const c = lMap.getCenter();
-      const z = lMap.getZoom();
-      const approxRange = Math.max(1200, Math.round((40000000 / Math.pow(2, z)) * 0.45));
-      updateCursorReadout(c.lat, c.lng, z);
-      updateGoogleEarthLink(c.lat, c.lng, approxRange);
-    });
-
-    leafletInitialized = true;
-    const c = lMap.getCenter();
-    updateCursorReadout(c.lat, c.lng, lMap.getZoom());
-    updateGoogleEarthLink(c.lat, c.lng, 1800000);
+    updateCursorAndZoomUI();
   }
 
-  function renderLeafletVectors() {
-    if (!lMap || typeof globalScope.L === "undefined") return;
+  function renderTerrainVectors() {
     const L = globalScope.L;
-    const D = getOceanData();
-    const rivers = getRiversData();
+    const terrain = getTerrainData();
+    if (!STATE.lMap || !L || !STATE.terrainLayerGroup) return;
+    STATE.terrainLayerGroup.clearLayers();
 
-    riversLayerGroup.clearLayers();
-    mouthsLayerGroup.clearLayers();
-    stationsLayerGroup.clearLayers();
-
-    // 1. East Coast rivers (uniform river cyan; active clicked river highlighted)
-    rivers.forEach((rv) => {
-      const isSelected = Boolean(selectedRiverId && rv.id === selectedRiverId);
-      const group = L.layerGroup();
-      rv.segments.forEach((seg) => {
-        L.polyline(seg, {
-          color: "#09111f",
-          weight: isSelected ? 6 : 4,
-          opacity: 0.72,
-          lineCap: "round",
-          lineJoin: "round",
-        }).addTo(group);
-
-        const mainLine = L.polyline(seg, {
-          color: isSelected ? "#facc15" : "#38bdf8",
-          weight: isSelected ? 3.5 : 2.3,
-          opacity: isSelected ? 0.98 : 0.88,
-          lineCap: "round",
-          lineJoin: "round",
-        }).addTo(group);
-
-        mainLine.on("click", () => selectRiver(rv.id, true));
-        mainLine.bindTooltip(
-          `<strong>${rv.name}</strong><br/><span style="opacity:.8">${rv.estuary}</span>`,
+    (terrain.regions || []).forEach(reg => {
+      (reg.rings || []).forEach(ring => {
+        const poly = L.polygon(ring, {
+          color: "#f59e0b",
+          weight: 1.5,
+          dashArray: "5 4",
+          fillColor: "#f59e0b",
+          fillOpacity: 0.08,
+          interactive: true,
+        }).addTo(STATE.terrainLayerGroup);
+        poly.bindTooltip(
+          `<strong>${escapeHtml(reg.name)}</strong><br/>${escapeHtml(reg.desc)}`,
           { sticky: true, className: "earth-leaflet-tip" }
         );
       });
-      group.addTo(riversLayerGroup);
-
-      const mouthIcon = L.divIcon({
-        className: "river-mouth-pin",
-        iconSize: [20, 20],
-        iconAnchor: [10, 10],
-        html: `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-          <polygon points="12,2 22,12 12,22 2,12" fill="${isSelected ? "#facc15" : "#0ea5e9"}" stroke="#09111f" stroke-width="2.2"/>
-          <circle cx="12" cy="12" r="3" fill="#ffffff"/>
-        </svg>`,
-      });
-      const mMarker = L.marker(rv.mouth, {
-        icon: mouthIcon,
-        zIndexOffset: isSelected ? 600 : 250,
-      });
-      mMarker.bindTooltip(
-        `<strong>${rv.name} Mouth</strong><br/>${rv.estuary}<br/>Nearest: ${rv.nearest_stations[0].name} (${rv.nearest_stations[0].dist_km} km)`,
-        { direction: "top", offset: [0, -8], className: "earth-leaflet-tip" }
-      );
-      mMarker.on("click", () => selectRiver(rv.id, true));
-      mMarker.addTo(mouthsLayerGroup);
     });
+    renderPeakDetailByZoom();
+  }
 
-    // 2. 38 Coastal Stations (geographic markers, zero pH info)
-    D.stations.forEach((st) => {
-      const isSelected = st.id === selectedStationId;
-      const near = getNearestRiverForStation(st);
-      const sz = isSelected ? 18 : 12;
-      const stIcon = L.divIcon({
-        className: "station-map-pin",
-        iconSize: [sz, sz],
-        iconAnchor: [sz / 2, sz / 2],
-        html: `<div style="width:${sz}px;height:${sz}px;border-radius:50%;background:${isSelected ? "#38bdf8" : "#f59e0b"};border:${isSelected ? "2.5px solid #ffffff" : "1.5px solid #0b1322"};box-shadow:0 1px 4px rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;"><span style="width:4px;height:4px;border-radius:50%;background:#ffffff;"></span></div>`,
+  let peakMarkers = [];
+  function renderPeakDetailByZoom() {
+    const L = globalScope.L;
+    const terrain = getTerrainData();
+    if (!STATE.lMap || !L || !STATE.terrainLayerGroup) return;
+    peakMarkers.forEach(m => STATE.terrainLayerGroup.removeLayer(m));
+    peakMarkers = [];
+
+    const z = STATE.lMap.getZoom();
+    (terrain.peaks || []).forEach(pk => {
+      // Cluster peaks: show top peaks (>= 1800m or Girnar) at overview zoom, all at Z7+
+      if (z < 7 && pk.elev_m < 1850 && pk.name !== "Kalsubai" && pk.name !== "Girnar") return;
+      const icon = L.divIcon({
+        className: "terrain-peak-pin",
+        iconSize: [14, 14],
+        iconAnchor: [7, 7],
+        html: `<svg width="14" height="14" viewBox="0 0 14 14"><polygon points="7,1 13,12 1,12" fill="#f59e0b" stroke="#09111f" stroke-width="1.3"/></svg>`,
       });
-      const marker = L.marker([st.lat, st.lon], {
-        icon: stIcon,
-        zIndexOffset: isSelected ? 800 : 400,
-      });
+      const marker = L.marker([pk.lat, pk.lon], { icon, zIndexOffset: 200 }).addTo(STATE.terrainLayerGroup);
       marker.bindTooltip(
-        `<strong>#${st.id} ${st.name}</strong><br/><span style="opacity:.85">${st.lat.toFixed(3)}°N, ${st.lon.toFixed(3)}°E</span>` +
-          (near ? `<br/><span style="opacity:.75">Near ${near.river.name} (${near.dist_km.toFixed(1)} km)</span>` : ""),
+        `<strong>▲ ${escapeHtml(pk.name)}</strong> (${pk.elev_m.toLocaleString()} m)<br/>${escapeHtml(pk.range)} · ${escapeHtml(pk.state)}`,
+        { direction: "top", offset: [0, -6], className: "earth-leaflet-tip" }
+      );
+      marker.on("click", () => {
+        flyMapTo(pk.lat, pk.lon, 11);
+      });
+      peakMarkers.push(marker);
+    });
+  }
+
+  function renderRiverVectors() {
+    const L = globalScope.L;
+    const rivers = getRiversData();
+    if (!STATE.lMap || !L) return;
+
+    STATE.riversLayerGroup.clearLayers();
+    STATE.mouthsLayerGroup.clearLayers();
+    STATE.riverLayersById = {};
+
+    rivers.forEach(river => {
+      const isSelected = STATE.selectedRiverId === river.id;
+      const cols = riverColors(river, isSelected);
+      const riverGroup = L.layerGroup().addTo(STATE.riversLayerGroup);
+      const polylines = [];
+
+      (river.segments || []).forEach(seg => {
+        if (!seg || seg.length < 2) return;
+        const casing = L.polyline(seg, {
+          color: "#09111f",
+          weight: isSelected ? 6.0 : 4.2,
+          opacity: 0.78,
+          interactive: false,
+        }).addTo(riverGroup);
+
+        const line = L.polyline(seg, {
+          color: cols.main,
+          weight: isSelected ? 3.8 : 2.3,
+          opacity: isSelected ? 1.0 : 0.88,
+        }).addTo(riverGroup);
+
+        line.on("click", () => selectRiver(river.id, true));
+        line.bindTooltip(
+          `<strong>${escapeHtml(river.name)}</strong> · ${river.coast === "west" ? "West Coast" : "East Coast"}<br/>Mouth: ${escapeHtml(river.estuary)}`,
+          { sticky: true, className: "earth-leaflet-tip" }
+        );
+        polylines.push({ casing, line });
+      });
+
+      if (river.mouth && river.mouth.length === 2) {
+        const diamond = L.divIcon({
+          className: "river-mouth-pin",
+          iconSize: [14, 14],
+          iconAnchor: [7, 7],
+          html: `<svg width="14" height="14" viewBox="0 0 14 14"><polygon points="7,1 13,7 7,13 1,7" fill="${cols.mouth}" stroke="#ffffff" stroke-width="1.5"/></svg>`,
+        });
+        const mouthMarker = L.marker(river.mouth, { icon: diamond, zIndexOffset: 240 }).addTo(STATE.mouthsLayerGroup);
+        mouthMarker.on("click", () => selectRiver(river.id, true));
+        mouthMarker.bindTooltip(
+          `<strong>${escapeHtml(river.name)}</strong> Mouth (${river.coast === "west" ? "Arabian Sea" : "Bay of Bengal"})<br/>${escapeHtml(river.estuary)}`,
+          { direction: "top", offset: [0, -6], className: "earth-leaflet-tip" }
+        );
+        STATE.riverLayersById[river.id] = { polylines, mouthMarker, river };
+      } else {
+        STATE.riverLayersById[river.id] = { polylines, mouthMarker: null, river };
+      }
+    });
+  }
+
+  function renderStationVectors() {
+    const D = getOceanData();
+    const L = globalScope.L;
+    if (!D || !STATE.lMap || !L) return;
+
+    STATE.stationsLayerGroup.clearLayers();
+    STATE.stationMarkersById = {};
+
+    (D.stations || []).forEach(st => {
+      const isSelected = st.id === STATE.selectedStationId;
+      const fill = isSelected ? "#ef4444" : "#f59e0b";
+      const size = isSelected ? 16 : 12;
+      const icon = L.divIcon({
+        className: "station-map-pin",
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+        html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${fill};border:2px solid #ffffff;box-shadow:0 1px 6px rgba(0,0,0,0.65);"></div>`,
+      });
+      const near = nearestRiverForStation(st);
+      const nearStr = near ? ` · Near ${escapeHtml(near.river.name)} (${near.distKm.toFixed(1)} km)` : "";
+      const marker = L.marker([st.lat, st.lon], {
+        icon,
+        zIndexOffset: isSelected ? 650 : 320,
+      }).addTo(STATE.stationsLayerGroup);
+      marker.bindTooltip(
+        `<strong>#${st.id} ${escapeHtml(st.name)}</strong><br/>${st.lat.toFixed(4)}° N, ${st.lon.toFixed(4)}° E${nearStr}`,
         { direction: "top", offset: [0, -6], className: "earth-leaflet-tip" }
       );
       marker.on("click", () => selectStation(st.id, true));
-      marker.addTo(stationsLayerGroup);
+      STATE.stationMarkersById[st.id] = marker;
+    });
+  }
+
+  function renderZoomedBeaches() {
+    const L = globalScope.L;
+    const map = STATE.lMap;
+    if (!map || !L || !STATE.beachesLayerGroup) return;
+    STATE.beachesLayerGroup.clearLayers();
+
+    const showBeaches = document.getElementById("earthLayerBeaches")?.checked ?? true;
+    const z = map.getZoom();
+    if (!showBeaches || z < 11) return;
+
+    const bounds = map.getBounds().pad(0.2);
+    const beaches = getBeachesData();
+    beaches.forEach(b => {
+      if (!bounds.contains([b.lat, b.lon])) return;
+      const st = beachCategoryStyle(b.category);
+      const icon = L.divIcon({
+        className: "beach-type-pin",
+        iconSize: [14, 14],
+        iconAnchor: [7, 7],
+        html: `<div style="width:12px;height:12px;border-radius:3px;transform:rotate(45deg);background:${st.fill};border:2px solid ${st.color};box-shadow:0 1px 5px rgba(0,0,0,0.75);"></div>`,
+      });
+      const marker = L.marker([b.lat, b.lon], { icon, zIndexOffset: 420 }).addTo(STATE.beachesLayerGroup);
+      const popupHtml = `
+        <div style="min-width:190px; font-family:var(--font-sans);">
+          <strong>${escapeHtml(b.name)}</strong><br/>
+          <span style="color:${st.color}; font-weight:600;">${escapeHtml(b.type)}</span><br/>
+          <span style="font-size:11px; opacity:0.85;">${b.lat.toFixed(4)}° N, ${b.lon.toFixed(4)}° E · Source: ${escapeHtml(b.source)}</span><br/>
+          <a href="${buildGoogleMapsSatUrl(b.lat, b.lon)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:4px;color:#60a5fa;font-weight:600;">Open Aerial View (Maps Z17) ↗</a>
+        </div>`;
+      marker.bindTooltip(
+        `<strong>${escapeHtml(b.name)}</strong><br/>${escapeHtml(b.type)}`,
+        { direction: "top", offset: [0, -6], className: "earth-leaflet-tip" }
+      );
+      marker.bindPopup(popupHtml);
+    });
+  }
+
+  function updateRiverHighlight() {
+    Object.values(STATE.riverLayersById).forEach(entry => {
+      const isSelected = STATE.selectedRiverId === entry.river.id;
+      const cols = riverColors(entry.river, isSelected);
+      entry.polylines.forEach(({ casing, line }) => {
+        casing.setStyle({ weight: isSelected ? 6.0 : 4.2 });
+        line.setStyle({
+          color: cols.main,
+          weight: isSelected ? 3.8 : 2.3,
+          opacity: isSelected ? 1.0 : 0.88,
+        });
+        if (isSelected && line.bringToFront) line.bringToFront();
+      });
+    });
+  }
+
+  function updateStationHighlight() {
+    const D = getOceanData();
+    const L = globalScope.L;
+    if (!D || !L) return;
+    (D.stations || []).forEach(st => {
+      const marker = STATE.stationMarkersById[st.id];
+      if (!marker) return;
+      const isSelected = st.id === STATE.selectedStationId;
+      const fill = isSelected ? "#ef4444" : "#f59e0b";
+      const size = isSelected ? 16 : 12;
+      marker.setIcon(L.divIcon({
+        className: "station-map-pin",
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+        html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${fill};border:2px solid #ffffff;box-shadow:0 1px 6px rgba(0,0,0,0.65);"></div>`,
+      }));
+      marker.setZIndexOffset(isSelected ? 650 : 320);
+    });
+  }
+
+  function flyMapTo(lat, lon, zoom) {
+    if (!STATE.lMap) return;
+    STATE.lMap.flyTo([lat, lon], zoom, { duration: 0.75 });
+  }
+
+  function renderSelectedStationCard() {
+    const D = getOceanData();
+    if (!D) return;
+    const st = (D.stations || []).find(s => s.id === STATE.selectedStationId) || D.stations[0];
+    if (!st) return;
+
+    const sel = document.getElementById("stationSelect");
+    if (sel) sel.value = String(st.id);
+
+    const summary = document.getElementById("stationGeoSummary");
+    if (summary) {
+      summary.textContent = `#${st.id} · ${st.name} · ${st.lat.toFixed(4)}° N, ${st.lon.toFixed(4)}° E · East Coast (Bay of Bengal)`;
+    }
+
+    const nearBanner = document.getElementById("stationNearbyRiver");
+    if (nearBanner) {
+      const near = nearestRiverForStation(st);
+      if (near) {
+        nearBanner.innerHTML =
+          `Nearest River Mouth: <strong>${escapeHtml(near.river.name)}</strong> (${escapeHtml(near.river.estuary)}) — <strong>${near.distKm.toFixed(1)} km</strong> away ` +
+          `<button type="button" class="btn btn-sm" style="margin-left:6px;padding:1px 6px;min-height:22px;font-size:0.70rem;" data-jump-river="${escapeHtml(near.river.id)}">Show River</button>`;
+        const jumpBtn = nearBanner.querySelector("[data-jump-river]");
+        if (jumpBtn) {
+          jumpBtn.onclick = () => selectRiver(near.river.id, true);
+        }
+      }
+    }
+
+    const earthCardBtn = document.getElementById("openStationEarthBtn");
+    if (earthCardBtn) earthCardBtn.href = buildGoogleEarthUrl(st.lat, st.lon, 6000);
+  }
+
+  function renderSelectedRiverCard() {
+    const rivers = getRiversData();
+    const river = rivers.find(r => r.id === STATE.selectedRiverId) || rivers[0];
+    if (!river) return;
+
+    const sel = document.getElementById("riverSelect");
+    if (sel) sel.value = river.id;
+
+    const card = document.getElementById("riverDetailCard");
+    if (!card) return;
+    const mouthTxt = river.mouth ? `${river.mouth[0].toFixed(3)}° N, ${river.mouth[1].toFixed(3)}° E` : "N/A";
+    const nearTxt = (river.nearest_stations || []).length
+      ? (river.nearest_stations || []).map(ns => `#${ns.id} ${escapeHtml(ns.name)} (${ns.dist_km} km)`).join(" · ")
+      : (river.coast === "west" ? "Arabian Sea Drainage Basin" : "Bay of Bengal Basin");
+    const coastBadge = river.coast === "west" ? "West Coast · Arabian Sea" : "East Coast · Bay of Bengal";
+
+    card.innerHTML = `
+      <div style="font-size:0.78rem; font-weight:700; color:var(--text);">${escapeHtml(river.name)} <span class="badge" style="margin-left:4px;">${coastBadge}</span></div>
+      <div class="readout" style="font-size:0.71rem; color:var(--west); margin-top:2px;">${escapeHtml(river.states)} · ${escapeHtml(river.estuary)}</div>
+      <p style="font-size:0.74rem; color:var(--text-muted); margin:6px 0; line-height:1.45;">${escapeHtml(river.desc)}</p>
+      <div style="font-size:0.71rem; color:var(--text-muted); margin-bottom:6px;">Mouth: <span class="readout">${mouthTxt}</span> · Source: ${escapeHtml(river.source)}</div>
+      <div style="font-size:0.71rem; color:var(--text);"><strong>Context:</strong> ${nearTxt}</div>
+      <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
+        <button type="button" id="zoomRiverEstuaryBtn" class="btn btn-primary btn-sm">Zoom Estuary (Z12)</button>
+        <a href="${river.mouth ? buildGoogleEarthUrl(river.mouth[0], river.mouth[1], 18000) : "#"}" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Google Earth ↗</a>
+      </div>
+    `;
+    const zBtn = document.getElementById("zoomRiverEstuaryBtn");
+    if (zBtn && river.mouth) {
+      zBtn.onclick = () => flyMapTo(river.mouth[0], river.mouth[1], 12);
+    }
+  }
+
+  function renderStationsTable() {
+    const D = getOceanData();
+    const tbody = document.getElementById("stationTableBody");
+    if (!D || !tbody) return;
+    const q = STATE.searchQuery.trim().toLowerCase();
+    const rows = (D.stations || []).filter(st => {
+      if (!q) return true;
+      const near = nearestRiverForStation(st);
+      const riverName = near ? near.river.name.toLowerCase() : "";
+      return st.name.toLowerCase().includes(q) || String(st.id) === q || riverName.includes(q);
     });
 
-    syncLayerVisibility();
+    tbody.innerHTML = rows.map(st => {
+      const active = st.id === STATE.selectedStationId ? ' style="background:rgba(37,99,235,0.16);"' : "";
+      const near = nearestRiverForStation(st);
+      const nearCell = near ? `${escapeHtml(near.river.name)} (${near.distKm.toFixed(0)} km)` : "—";
+      return `<tr data-st-id="${st.id}"${active}>
+        <td><strong>${st.id}</strong></td>
+        <td>${escapeHtml(st.name)}</td>
+        <td class="num">${st.lat.toFixed(3)}</td>
+        <td class="num">${st.lon.toFixed(3)}</td>
+        <td style="font-size:0.72rem;">${nearCell}</td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);">No matching stations.</td></tr>`;
+
+    tbody.querySelectorAll("tr[data-st-id]").forEach(tr => {
+      tr.onclick = () => {
+        const id = Number(tr.getAttribute("data-st-id"));
+        selectStation(id, true);
+      };
+    });
+  }
+
+  function renderRiversTable() {
+    const tbody = document.getElementById("riverTableBody");
+    if (!tbody) return;
+    const q = STATE.searchQuery.trim().toLowerCase();
+    const rivers = getRiversData().filter(r => {
+      if (STATE.riverCoastFilter !== "all" && r.coast !== STATE.riverCoastFilter) return false;
+      if (!q) return true;
+      return r.name.toLowerCase().includes(q) || r.estuary.toLowerCase().includes(q) || r.states.toLowerCase().includes(q);
+    });
+
+    tbody.innerHTML = rivers.map(r => {
+      const active = r.id === STATE.selectedRiverId ? ' style="background:rgba(250,204,21,0.12);"' : "";
+      const mouthStr = r.mouth ? `${r.mouth[0].toFixed(2)}°N, ${r.mouth[1].toFixed(2)}°E` : "—";
+      const near = (r.nearest_stations || [])[0];
+      const nearStr = near ? `${escapeHtml(near.name)} (${near.dist_km} km)` : "Arabian Sea";
+      const coastTxt = r.coast === "west" ? '<span style="color:#34d399;font-weight:600;">West</span>' : '<span style="color:#38bdf8;font-weight:600;">East</span>';
+      return `<tr data-river-id="${escapeHtml(r.id)}"${active}>
+        <td><strong>${escapeHtml(r.name)}</strong><br/><span style="font-size:0.70rem;color:var(--text-muted);">${escapeHtml(r.estuary)}</span></td>
+        <td>${coastTxt}</td>
+        <td class="num" style="font-size:0.72rem;">${mouthStr}</td>
+        <td style="font-size:0.72rem;">${nearStr}</td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="4" style="text-align:center;color:var(--text-muted);">No matching rivers.</td></tr>`;
+
+    tbody.querySelectorAll("tr[data-river-id]").forEach(tr => {
+      tr.onclick = () => selectRiver(tr.getAttribute("data-river-id"), true);
+    });
+  }
+
+  function renderTerrainAndBeachesTables() {
+    const q = STATE.searchQuery.trim().toLowerCase();
+    const terrain = getTerrainData();
+    const peaksBody = document.getElementById("peaksTableBody");
+    if (peaksBody) {
+      const peaks = (terrain.peaks || []).filter(pk => !q || pk.name.toLowerCase().includes(q) || pk.range.toLowerCase().includes(q) || pk.state.toLowerCase().includes(q));
+      peaksBody.innerHTML = peaks.map(pk => `
+        <tr data-peak-lat="${pk.lat}" data-peak-lon="${pk.lon}" style="cursor:pointer;">
+          <td><strong>▲ ${escapeHtml(pk.name)}</strong></td>
+          <td class="num">${pk.elev_m.toLocaleString()} m</td>
+          <td style="font-size:0.70rem;">${escapeHtml(pk.range)} (${escapeHtml(pk.state)})</td>
+        </tr>
+      `).join("") || `<tr><td colspan="3" style="text-align:center;color:var(--text-muted);">No matching peaks.</td></tr>`;
+      peaksBody.querySelectorAll("tr[data-peak-lat]").forEach(tr => {
+        tr.onclick = () => flyMapTo(Number(tr.dataset.peakLat), Number(tr.dataset.peakLon), 11);
+      });
+    }
+
+    const beachesBody = document.getElementById("beachesTableBody");
+    const countEl = document.getElementById("beachCountReadout");
+    if (beachesBody) {
+      const allB = getBeachesData();
+      const filtered = allB.filter(b => {
+        if (STATE.beachCoastFilter === "west" && b.coast !== "west") return false;
+        if (STATE.beachCoastFilter === "east" && b.coast !== "east") return false;
+        if (STATE.beachCoastFilter === "typed" && b.category === "untagged") return false;
+        if (!q) return true;
+        return b.name.toLowerCase().includes(q) || b.type.toLowerCase().includes(q);
+      });
+      if (countEl) countEl.textContent = `${filtered.length} beaches shown (Z11+ pins)`;
+      beachesBody.innerHTML = filtered.slice(0, 80).map(b => {
+        const st = beachCategoryStyle(b.category);
+        const coastLabel = b.coast === "west" ? '<span style="color:#34d399;">West</span>' : '<span style="color:#38bdf8;">East</span>';
+        return `<tr data-beach-lat="${b.lat}" data-beach-lon="${b.lon}" style="cursor:pointer;">
+          <td><strong>${escapeHtml(b.name)}</strong></td>
+          <td>${coastLabel}</td>
+          <td><span class="beach-type-badge" style="border-color:${st.color};">${escapeHtml(b.type)}</span></td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="3" style="text-align:center;color:var(--text-muted);">No matching beaches.</td></tr>`;
+      beachesBody.querySelectorAll("tr[data-beach-lat]").forEach(tr => {
+        tr.onclick = () => flyMapTo(Number(tr.dataset.beachLat), Number(tr.dataset.beachLon), 14);
+      });
+    }
+  }
+
+  function selectStation(stationId, panTo) {
+    const D = getOceanData();
+    if (!D) return;
+    const st = (D.stations || []).find(s => s.id === stationId);
+    if (!st) return;
+    STATE.selectedStationId = st.id;
+    updateStationHighlight();
+    renderSelectedStationCard();
+    renderStationsTable();
+    if (panTo && STATE.lMap) {
+      flyMapTo(st.lat, st.lon, Math.max(STATE.lMap.getZoom(), 9));
+    }
+  }
+
+  function selectRiver(riverId, panTo) {
+    const river = getRiversData().find(r => r.id === riverId);
+    if (!river) return;
+    STATE.selectedRiverId = river.id;
+    updateRiverHighlight();
+    renderSelectedRiverCard();
+    renderRiversTable();
+    if (panTo && STATE.lMap && river.mouth) {
+      flyMapTo(river.mouth[0], river.mouth[1], 8.5);
+    }
+  }
+
+  function switchSubView(viewName) {
+    STATE.activeSubView = viewName;
+    document.querySelectorAll("[data-earth-view]").forEach(btn => {
+      btn.classList.toggle("active", btn.getAttribute("data-earth-view") === viewName);
+    });
+    const stView = document.getElementById("earthStationsView");
+    const rvView = document.getElementById("earthRiversView");
+    const trView = document.getElementById("earthTerrainView");
+    if (stView) stView.style.display = viewName === "stations" ? "block" : "none";
+    if (rvView) rvView.style.display = viewName === "rivers" ? "block" : "none";
+    if (trView) trView.style.display = viewName === "terrain" ? "block" : "none";
   }
 
   function syncLayerVisibility() {
-    if (!lMap) return;
-    if (layersVisible.stations) {
-      if (!lMap.hasLayer(stationsLayerGroup)) lMap.addLayer(stationsLayerGroup);
-    } else if (lMap.hasLayer(stationsLayerGroup)) {
-      lMap.removeLayer(stationsLayerGroup);
-    }
-
-    if (layersVisible.rivers) {
-      if (!lMap.hasLayer(riversLayerGroup)) lMap.addLayer(riversLayerGroup);
-    } else if (lMap.hasLayer(riversLayerGroup)) {
-      lMap.removeLayer(riversLayerGroup);
-    }
-
-    if (layersVisible.mouths) {
-      if (!lMap.hasLayer(mouthsLayerGroup)) lMap.addLayer(mouthsLayerGroup);
-    } else if (lMap.hasLayer(mouthsLayerGroup)) {
-      lMap.removeLayer(mouthsLayerGroup);
-    }
-
-    if (layersVisible.labels) {
-      if (!lMap.hasLayer(labelsLayer)) lMap.addLayer(labelsLayer);
-    } else if (labelsLayer && lMap.hasLayer(labelsLayer)) {
-      lMap.removeLayer(labelsLayer);
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // Station & River Selection + Fly-To Camera
-  // ---------------------------------------------------------------------------
-  function flyMapTo(lat, lng, zoom) {
-    updateGoogleEarthLink(lat, lng, zoom >= 14 ? 4000 : 18000);
-    updateCursorReadout(lat, lng, zoom);
-    if (lMap) {
-      lMap.flyTo([lat, lng], zoom, { duration: 0.75 });
-    }
-  }
-
-  function selectStation(id, shouldFly) {
-    const D = getOceanData();
-    const st = D.stations.find((x) => x.id === Number(id)) || D.stations[0];
-    if (!st) return;
-    selectedStationId = st.id;
-
-    const sel = document.getElementById("stationSelect");
-    if (sel && Number(sel.value) !== st.id) sel.value = String(st.id);
-
-    document.querySelectorAll("#stationTableBody tr[data-station-id]").forEach((tr) => {
-      tr.classList.toggle("is-selected", Number(tr.getAttribute("data-station-id")) === st.id);
-    });
-
-    const geoEl = document.getElementById("stationGeoSummary");
-    if (geoEl) {
-      geoEl.textContent = `#${st.id} ${st.name} · ${st.lat.toFixed(4)}° N, ${st.lon.toFixed(4)}° E`;
-    }
-
-    const statsEl = document.getElementById("stationStats");
-    if (statsEl) {
-      statsEl.textContent = `${st.name} (${st.lat.toFixed(2)}°N, ${st.lon.toFixed(2)}°E)`;
-    }
-
-    const stEarthBtn = document.getElementById("openStationEarthBtn");
-    if (stEarthBtn) {
-      stEarthBtn.href = `https://earth.google.com/web/@${st.lat.toFixed(5)},${st.lon.toFixed(5)},15a,5000d,35y,0h,45t,0r`;
-    }
-
-    const nearEl = document.getElementById("stationNearbyRiver");
-    const nearInfo = getNearestRiverForStation(st);
-    if (nearEl && nearInfo) {
-      nearEl.innerHTML = `Nearest River Mouth: <strong>${nearInfo.river.name}</strong> (${nearInfo.dist_km.toFixed(1)} km · ${nearInfo.river.estuary})`;
-    }
-
-    renderLeafletVectors();
-    if (shouldFly) {
-      switchSubView("stations");
-      flyMapTo(st.lat, st.lon, 14);
-    } else {
-      updateGoogleEarthLink(st.lat, st.lon, 25000);
-    }
-  }
-
-  function selectRiver(riverId, shouldFly) {
-    const rivers = getRiversData();
-    const rv = rivers.find((r) => r.id === riverId) || rivers[0];
-    if (!rv) return;
-    selectedRiverId = rv.id;
-
-    const rSel = document.getElementById("riverSelect");
-    if (rSel && rSel.value !== rv.id) rSel.value = rv.id;
-
-    document.querySelectorAll("#riverTableBody tr[data-river-id]").forEach((tr) => {
-      tr.classList.toggle("is-selected", tr.getAttribute("data-river-id") === rv.id);
-    });
-
-    renderRiverDetailCard(rv);
-    renderLeafletVectors();
-
-    if (shouldFly) {
-      switchSubView("rivers");
-      flyMapTo(rv.mouth[0], rv.mouth[1], 12);
-    }
-  }
-
-  function renderRiverDetailCard(rv) {
-    const card = document.getElementById("riverDetailCard");
-    if (!card || !rv) return;
-    const chipsHtml = rv.nearest_stations
-      .map(
-        (ns) =>
-          `<button type="button" class="lookup-chip" data-jump-station="${ns.id}" title="Zoom to ${ns.name}">${ns.name} (${ns.dist_km} km)</button>`
-      )
-      .join("");
-
-    card.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:6px;">
-        <div>
-          <div style="font-size:0.92rem; font-weight:700; color:var(--text);">${rv.name}</div>
-          <div style="font-size:0.72rem; color:var(--text-muted);">${rv.states} · ${rv.estuary}</div>
-        </div>
-        <span class="mono-num" style="font-size:0.72rem; color:var(--west); white-space:nowrap;">${rv.mouth[0].toFixed(3)}°N, ${rv.mouth[1].toFixed(3)}°E</span>
-      </div>
-      <p style="font-size:0.75rem; color:var(--text-muted); margin:0 0 8px; line-height:1.45;">${rv.desc}</p>
-      <div style="font-size:0.68rem; font-weight:600; color:var(--text-dim); margin-bottom:4px;">NEAREST COASTAL STATIONS (CLICK TO ZOOM BEACH):</div>
-      <div class="lookup-presets" style="margin-bottom:8px;">${chipsHtml}</div>
-      <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <button type="button" class="btn btn-primary btn-sm" id="zoomRiverMouthBtn">Zoom to River Mouth (Z13)</button>
-        <a href="https://earth.google.com/web/@${rv.mouth[0].toFixed(5)},${rv.mouth[1].toFixed(5)},15a,14000d,35y,0h,45t,0r" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Google Earth ↗</a>
-      </div>
-      <div style="font-size:0.66rem; color:var(--text-dim); margin-top:6px;">Geometry Source: ${rv.source}</div>
-    `;
-
-    card.querySelectorAll("[data-jump-station]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const sid = Number(btn.getAttribute("data-jump-station"));
-        switchSubView("stations");
-        selectStation(sid, true);
-      });
-    });
-
-    const zoomBtn = document.getElementById("zoomRiverMouthBtn");
-    if (zoomBtn) {
-      zoomBtn.addEventListener("click", () => flyMapTo(rv.mouth[0], rv.mouth[1], 13));
-    }
-  }
-
-  function switchSubView(view) {
-    activeSubView = view === "rivers" ? "rivers" : "stations";
-    document.querySelectorAll("[data-earth-view]").forEach((b) => {
-      b.classList.toggle("active", b.getAttribute("data-earth-view") === activeSubView);
-    });
-    const stPane = document.getElementById("earthStationsView");
-    const rvPane = document.getElementById("earthRiversView");
-    if (stPane) stPane.style.display = activeSubView === "stations" ? "block" : "none";
-    if (rvPane) rvPane.style.display = activeSubView === "rivers" ? "block" : "none";
-
-    if (activeSubView === "rivers" && !selectedRiverId) {
-      const rvSel = document.getElementById("riverSelect");
-      const firstId = rvSel ? rvSel.value : getRiversData()[0]?.id;
-      if (firstId) selectRiver(firstId, false);
-    }
-  }
-
-  // Compatibility helpers for preserved regression DOM elements
-  function ensureCompatCanvases() {
-    ["stationMapCanvas", "stationLineCanvas"].forEach((id) => {
-      const c = document.getElementById(id);
-      if (c && (c.width === 0 || c.height === 0)) {
-        c.width = 16;
-        c.height = 16;
-      }
-    });
-  }
-
-  // ---------------------------------------------------------------------------
-  // Populate Inspector Tables & Event Binding
-  // ---------------------------------------------------------------------------
-  function renderStationsTable(filter) {
-    const tbody = document.getElementById("stationTableBody");
-    if (!tbody) return;
-    const D = getOceanData();
-    const q = (filter || "").toLowerCase().trim();
-    tbody.innerHTML = "";
-    D.stations
-      .filter((s) => !q || s.name.toLowerCase().includes(q))
-      .forEach((s) => {
-        const near = getNearestRiverForStation(s);
-        const tr = document.createElement("tr");
-        tr.setAttribute("data-station-id", String(s.id));
-        tr.style.cursor = "pointer";
-        if (s.id === selectedStationId) tr.classList.add("is-selected");
-        const nearLabel = near ? `${near.river.name.replace(/\s*\([^)]*\)/g, "").replace(" River", "")} (${near.dist_km.toFixed(0)} km)` : "—";
-        tr.innerHTML = `<td>${s.id}</td><td><strong>${s.name}</strong></td><td class="mono-num">${s.lat.toFixed(3)}</td><td class="mono-num">${s.lon.toFixed(3)}</td><td>${nearLabel}</td>`;
-        tr.addEventListener("click", () => selectStation(s.id, true));
-        tbody.appendChild(tr);
-      });
-  }
-
-  function renderRiversTable(filter) {
-    const tbody = document.getElementById("riverTableBody");
-    if (!tbody) return;
-    const rivers = getRiversData();
-    const q = (filter || "").toLowerCase().trim();
-    tbody.innerHTML = "";
-    rivers
-      .filter((r) => !q || r.name.toLowerCase().includes(q) || r.estuary.toLowerCase().includes(q) || r.states.toLowerCase().includes(q))
-      .forEach((r) => {
-        const tr = document.createElement("tr");
-        tr.setAttribute("data-river-id", r.id);
-        tr.style.cursor = "pointer";
-        if (selectedRiverId && r.id === selectedRiverId) tr.classList.add("is-selected");
-        tr.innerHTML = `<td><strong>${r.name}</strong><div class="lookup-subline">${r.estuary}</div></td><td class="mono-num">${r.mouth[0].toFixed(2)}°N, ${r.mouth[1].toFixed(2)}°E</td><td>${r.nearest_stations[0].name} <span class="mono-num">(${r.nearest_stations[0].dist_km} km)</span></td>`;
-        tr.addEventListener("click", () => selectRiver(r.id, true));
-        tbody.appendChild(tr);
-      });
-  }
-
-  function populateDropdowns() {
-    const D = getOceanData();
-    const rivers = getRiversData();
-
-    const stSel = document.getElementById("stationSelect");
-    if (stSel && stSel.options.length === 0) {
-      D.stations.forEach((s) => {
-        const o = document.createElement("option");
-        o.value = String(s.id);
-        o.textContent = `${s.id}. ${s.name} (${s.lat.toFixed(2)}°N, ${s.lon.toFixed(2)}°E)`;
-        stSel.appendChild(o);
-      });
-      stSel.addEventListener("change", () => selectStation(Number(stSel.value), true));
-    }
-
-    const rvSel = document.getElementById("riverSelect");
-    if (rvSel && rvSel.options.length === 0) {
-      rivers.forEach((r) => {
-        const o = document.createElement("option");
-        o.value = r.id;
-        o.textContent = `${r.name} — ${r.estuary}`;
-        rvSel.appendChild(o);
-      });
-      rvSel.addEventListener("change", () => selectRiver(rvSel.value, true));
-    }
-  }
-
-  function activateStationsTab() {
-    initLeafletMap();
-    if (lMap) {
-      setTimeout(() => {
-        lMap.invalidateSize();
-      }, 60);
-    }
-    ensureCompatCanvases();
-  }
-
-  function init() {
-    populateDropdowns();
-    renderStationsTable("");
-    renderRiversTable("");
-    const rivers = getRiversData();
-    if (rivers.length) {
-      renderRiverDetailCard(rivers[0]);
-    }
-    selectStation(1, false);
-    ensureCompatCanvases();
-
-    const searchEl = document.getElementById("stationSearch");
-    if (searchEl) {
-      searchEl.addEventListener("input", (e) => {
-        const val = e.target.value;
-        renderStationsTable(val);
-        renderRiversTable(val);
-      });
-    }
-
-    document.querySelectorAll("[data-earth-view]").forEach((btn) => {
-      btn.addEventListener("click", () => switchSubView(btn.getAttribute("data-earth-view")));
-    });
-
-    const bindLayerToggle = (id, key) => {
-      const cb = document.getElementById(id);
-      if (!cb) return;
-      cb.checked = layersVisible[key];
-      cb.addEventListener("change", () => {
-        layersVisible[key] = Boolean(cb.checked);
-        syncLayerVisibility();
-      });
+    if (!STATE.lMap) return;
+    const map = STATE.lMap;
+    const toggle = (chkId, layer) => {
+      if (!layer) return;
+      const checked = document.getElementById(chkId)?.checked;
+      if (checked && !map.hasLayer(layer)) map.addLayer(layer);
+      if (!checked && map.hasLayer(layer)) map.removeLayer(layer);
     };
-    bindLayerToggle("earthLayerStations", "stations");
-    bindLayerToggle("earthLayerRivers", "rivers");
-    bindLayerToggle("earthLayerMouths", "mouths");
-    bindLayerToggle("earthLayerLabels", "labels");
+    toggle("earthLayerStations", STATE.stationsLayerGroup);
+    toggle("earthLayerRivers", STATE.riversLayerGroup);
+    toggle("earthLayerMouths", STATE.mouthsLayerGroup);
+    toggle("earthLayerTerrain", STATE.hillshadeLayer);
+    toggle("earthLayerTerrain", STATE.terrainLayerGroup);
+    toggle("earthLayerLabels", STATE.labelsLayer);
+    renderZoomedBeaches();
+    updateCursorAndZoomUI();
+  }
+
+  function bindControls() {
+    const D = getOceanData();
+    if (!D) return;
+    if (!STATE.selectedStationId && D.stations.length) STATE.selectedStationId = D.stations[0].id;
+
+    const stSelect = document.getElementById("stationSelect");
+    if (stSelect) {
+      stSelect.innerHTML = D.stations
+        .map(s => `<option value="${s.id}">#${s.id} ${escapeHtml(s.name)}</option>`)
+        .join("");
+      stSelect.onchange = () => selectStation(Number(stSelect.value), true);
+    }
+
+    const rvSelect = document.getElementById("riverSelect");
+    if (rvSelect) {
+      rvSelect.innerHTML = getRiversData()
+        .map(r => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)} (${r.coast === "west" ? "West" : "East"})</option>`)
+        .join("");
+      rvSelect.onchange = () => selectRiver(rvSelect.value, true);
+    }
+
+    const searchInput = document.getElementById("stationSearch");
+    if (searchInput) {
+      searchInput.oninput = () => {
+        STATE.searchQuery = searchInput.value;
+        renderStationsTable();
+        renderRiversTable();
+        renderTerrainAndBeachesTables();
+      };
+    }
+
+    document.querySelectorAll("[data-earth-view]").forEach(btn => {
+      btn.onclick = () => switchSubView(btn.getAttribute("data-earth-view"));
+    });
+
+    document.querySelectorAll("[data-river-coast]").forEach(btn => {
+      btn.onclick = () => {
+        STATE.riverCoastFilter = btn.getAttribute("data-river-coast");
+        document.querySelectorAll("[data-river-coast]").forEach(b => b.classList.toggle("active", b === btn));
+        renderRiversTable();
+      };
+    });
+
+    document.querySelectorAll("[data-beach-coast]").forEach(btn => {
+      btn.onclick = () => {
+        STATE.beachCoastFilter = btn.getAttribute("data-beach-coast");
+        document.querySelectorAll("[data-beach-coast]").forEach(b => b.classList.toggle("active", b === btn));
+        renderTerrainAndBeachesTables();
+      };
+    });
+
+    ["earthLayerStations", "earthLayerRivers", "earthLayerMouths", "earthLayerTerrain", "earthLayerBeaches", "earthLayerLabels"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.onchange = syncLayerVisibility;
+    });
 
     const fitBtn = document.getElementById("earthFitCoastBtn");
-    if (fitBtn) {
-      fitBtn.addEventListener("click", () => {
-        selectedRiverId = null;
-        renderLeafletVectors();
-        if (lMap) lMap.flyTo([14.8, 82.6], 6, { duration: 0.75 });
-      });
-    }
+    if (fitBtn) fitBtn.onclick = () => flyMapTo(15.2, 77.2, 5.5);
 
-    const zoomFromHud = () => {
-      const D = getOceanData();
-      const st = D.stations.find((x) => x.id === selectedStationId);
+    const ghatsBtn = document.getElementById("zoomWesternGhatsBtn");
+    if (ghatsBtn) ghatsBtn.onclick = () => flyMapTo(14.5, 74.8, 7.2);
+
+    const zoomStationHandler = () => {
+      const st = D.stations.find(s => s.id === STATE.selectedStationId) || D.stations[0];
       if (st) flyMapTo(st.lat, st.lon, 15);
     };
-    const zoomStBtn = document.getElementById("zoomStationBeachBtn");
-    if (zoomStBtn) zoomStBtn.addEventListener("click", zoomFromHud);
-    const zoomCardBtn = document.getElementById("zoomStationCardBtn");
-    if (zoomCardBtn) zoomCardBtn.addEventListener("click", zoomFromHud);
+    const zb1 = document.getElementById("zoomStationBeachBtn");
+    const zb2 = document.getElementById("zoomStationCardBtn");
+    if (zb1) zb1.onclick = zoomStationHandler;
+    if (zb2) zb2.onclick = zoomStationHandler;
 
-    const drawerBtn = document.getElementById("stationDrawerToggleBtn");
-    const drawerEl = document.getElementById("stationsInspectorDrawer");
-    if (drawerBtn && drawerEl) {
-      drawerBtn.addEventListener("click", () => {
-        const collapsed = drawerEl.classList.toggle("collapsed");
-        drawerBtn.title = collapsed ? "Expand Explorer" : "Collapse Explorer";
-        drawerBtn.innerHTML = collapsed
-          ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>'
-          : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>';
+    globalScope.addEventListener("tabchange", ev => {
+      if (ev.detail && ev.detail.tab === "stations") {
         setTimeout(() => {
-          if (lMap) lMap.invalidateSize();
-        }, 230);
-      });
-    }
-
-    window.addEventListener("tabchange", (e) => {
-      if (e && e.detail && e.detail.tab === "stations") {
-        activateStationsTab();
-      }
-    });
-    window.addEventListener("resize", () => {
-      if (document.getElementById("tab-stations")?.classList.contains("active")) {
-        if (lMap) lMap.invalidateSize();
+          if (!STATE.lMap) initLeafletMap();
+          if (STATE.lMap) STATE.lMap.invalidateSize();
+        }, 60);
       }
     });
 
-    globalScope.drawStationMap = ensureCompatCanvases;
-    globalScope.drawStationLine = ensureCompatCanvases;
-    globalScope.StationsEarthExplorer = {
-      selectStation,
-      selectRiver,
-      switchSubView,
-      flyMapTo,
-      activateStationsTab,
-    };
+    globalScope.addEventListener("resize", () => {
+      if (STATE.lMap) {
+        setTimeout(() => STATE.lMap.invalidateSize(), 120);
+      }
+    });
+  }
 
-    if (document.getElementById("tab-stations")?.classList.contains("active")) {
-      activateStationsTab();
+  function boot() {
+    ensureCompatCanvases();
+    bindControls();
+    renderSelectedStationCard();
+    renderSelectedRiverCard();
+    renderStationsTable();
+    renderRiversTable();
+    renderTerrainAndBeachesTables();
+
+    const stationsPanel = document.getElementById("tab-stations");
+    if (stationsPanel && stationsPanel.classList.contains("active")) {
+      initLeafletMap();
     }
   }
+
+  globalScope.drawStationMap = ensureCompatCanvases;
+  globalScope.drawStationLine = ensureCompatCanvases;
+  globalScope.StationsEarthExplorer = {
+    selectStation,
+    selectRiver,
+    flyMapTo,
+    switchSubView,
+  };
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
+    document.addEventListener("DOMContentLoaded", boot);
   } else {
-    init();
+    boot();
   }
-})(typeof window !== "undefined" ? window : globalThis);
+})(window);

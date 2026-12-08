@@ -953,15 +953,31 @@
     }
     .earth-subtabs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 5px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
       margin: 8px 0 10px;
     }
     .earth-subtabs .lookup-chip {
       text-align: center;
-      padding: 6px 8px;
-      font-size: 0.74rem;
+      padding: 6px 5px;
+      font-size: 0.71rem;
       font-weight: 600;
+    }
+    .earth-coast-pills {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .beach-type-badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: rgba(14, 165, 233, 0.14);
+      color: var(--text);
     }
     .earth-nearby-banner {
       background: rgba(14, 165, 233, 0.12);
@@ -1181,6 +1197,15 @@
                 </label>
                 <label class="lookup-grid-toggle">
                   <input id="lookupLabelsToggle" type="checkbox" checked /> Labels
+                </label>
+                <label class="lookup-grid-toggle">
+                  <input id="lookupTerrainToggle" type="checkbox" checked /> Terrain
+                </label>
+                <label class="lookup-grid-toggle">
+                  <input id="lookupRiversToggle" type="checkbox" checked /> Rivers
+                </label>
+                <label class="lookup-grid-toggle">
+                  <input id="lookupBeachesToggle" type="checkbox" checked /> Beaches (Z11+)
                 </label>
               </div>
             </div>
@@ -1433,49 +1458,56 @@
 
             <div class="earth-layer-checks">
               <label><input type="checkbox" id="earthLayerStations" checked /> Stations (38)</label>
-              <label><input type="checkbox" id="earthLayerRivers" checked /> Rivers (16)</label>
+              <label><input type="checkbox" id="earthLayerRivers" checked /> Rivers (33 E+W)</label>
               <label><input type="checkbox" id="earthLayerMouths" checked /> River Mouths</label>
+              <label><input type="checkbox" id="earthLayerTerrain" checked /> West Terrain</label>
+              <label><input type="checkbox" id="earthLayerBeaches" checked /> Beaches (Z11+)</label>
               <label><input type="checkbox" id="earthLayerLabels" checked /> Place Labels</label>
             </div>
 
             <div class="earth-actions-row">
-              <button id="earthFitCoastBtn" type="button" class="btn btn-sm">Full East Coast</button>
+              <button id="earthFitCoastBtn" type="button" class="btn btn-sm">Full Coasts</button>
               <button id="zoomStationBeachBtn" type="button" class="btn btn-sm">Zoom Beach</button>
-              <a id="openGoogleEarthBtn" href="https://earth.google.com/web/@14.80000,82.60000,15a,1800000d,35y,0h,45t,0r" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Google Earth ↗</a>
+              <a id="openGoogleEarthBtn" href="https://earth.google.com/web/@15.20000,77.20000,15a,2400000d,35y,0h,45t,0r" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Google Earth ↗</a>
             </div>
           </div>
 
           <!-- Floating Bottom-Left Legend & Live Coordinate Readout -->
           <div class="earth-legend-bar" id="earthLegendBar">
-            <div style="display:flex; align-items:center; gap:10px; font-size:0.70rem;">
-              <span style="display:inline-flex; align-items:center; gap:5px; color:var(--text);">
-                <span style="width:9px; height:9px; border-radius:50%; background:#f59e0b; border:1px solid #fff;"></span>Coastal Station
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:0.69rem;">
+              <span style="display:inline-flex; align-items:center; gap:4px; color:var(--text);">
+                <span style="width:8px; height:8px; border-radius:50%; background:#f59e0b; border:1px solid #fff;"></span>Station
               </span>
-              <span style="display:inline-flex; align-items:center; gap:4px; color:var(--west); border-left:1px solid var(--border); padding-left:8px;">
-                <span style="display:inline-block; width:14px; height:3px; background:#38bdf8; border-radius:2px;"></span>River
+              <span style="display:inline-flex; align-items:center; gap:4px; color:var(--west); border-left:1px solid var(--border); padding-left:7px;">
+                <span style="display:inline-block; width:13px; height:3px; background:#38bdf8; border-radius:2px;"></span>East River
               </span>
-              <span style="display:inline-flex; align-items:center; gap:4px; color:var(--west);">
-                <span style="display:inline-block; width:8px; height:8px; background:#0ea5e9; transform:rotate(45deg); border:1px solid #fff;"></span>River Mouth
+              <span style="display:inline-flex; align-items:center; gap:4px; color:#34d399;">
+                <span style="display:inline-block; width:13px; height:3px; background:#34d399; border-radius:2px;"></span>West River
               </span>
+              <span style="display:inline-flex; align-items:center; gap:4px; color:#fbbf24;">
+                <span style="display:inline-block; width:9px; height:9px; background:rgba(245,158,11,0.35); border:1px solid #f59e0b; border-radius:2px;"></span>Hill / Ghats
+              </span>
+              <span id="earthBeachZoomHint" style="color:var(--text-muted); border-left:1px solid var(--border); padding-left:7px;">Beaches: Zoom Z11+</span>
             </div>
-            <div id="earthCursorReadout" class="readout" style="font-size:0.68rem;">14.8000° N, 82.6000° E · Z6 (Regional Coast)</div>
+            <div id="earthCursorReadout" class="readout" style="font-size:0.68rem;">15.2000° N, 77.2000° E · Z6 (East &amp; West Coasts)</div>
           </div>
         </div>
 
         <!-- Right Collapsible Explorer Drawer -->
-        <aside class="gis-inspector-drawer" id="stationsInspectorDrawer" style="width:440px;">
+        <aside class="gis-inspector-drawer" id="stationsInspectorDrawer" style="width:450px;">
           <div class="drawer-scroll-area">
             <div class="chart-hdr" style="margin-bottom:8px;">
-              <div class="chart-title">East Coast Stations &amp; River Basins</div>
-              <span class="readout">Satellite View</span>
+              <div class="chart-title">India Coasts, Rivers &amp; West Terrain</div>
+              <span class="readout">Satellite HD</span>
             </div>
 
-            <input id="stationSearch" type="text" placeholder="Search beach, station, or river (e.g. Mahanadi, Godavari, Paradeep)..." style="margin-bottom:8px;" />
+            <input id="stationSearch" type="text" placeholder="Search river, hill peak, beach, or station (e.g. Narmada, Anamudi, Varkala)..." style="margin-bottom:8px;" />
 
             <!-- Sub-view Switcher -->
             <div class="earth-subtabs">
-              <button type="button" class="lookup-chip active" data-earth-view="stations">38 Coastal Stations</button>
-              <button type="button" class="lookup-chip" data-earth-view="rivers">16 East Coast Rivers</button>
+              <button type="button" class="lookup-chip active" data-earth-view="stations">Stations (38)</button>
+              <button type="button" class="lookup-chip" data-earth-view="rivers">Rivers (33 E+W)</button>
+              <button type="button" class="lookup-chip" data-earth-view="terrain">Terrain &amp; Beaches</button>
             </div>
 
             <!-- SUB-VIEW 1: STATIONS -->
@@ -1505,8 +1537,13 @@
               </div>
             </div>
 
-            <!-- SUB-VIEW 2: EAST COAST RIVERS -->
+            <!-- SUB-VIEW 2: EAST & WEST COAST RIVERS -->
             <div id="earthRiversView" style="display:none;">
+              <div class="earth-coast-pills">
+                <button type="button" class="lookup-chip active" data-river-coast="all">All (33)</button>
+                <button type="button" class="lookup-chip" data-river-coast="east">East Coast (16)</button>
+                <button type="button" class="lookup-chip" data-river-coast="west">West Coast (17)</button>
+              </div>
               <div class="lookup-section-card" style="padding:10px;">
                 <div class="chart-hdr" style="margin-bottom:6px;">
                   <div class="chart-title">Selected River Basin</div>
@@ -1515,15 +1552,54 @@
                 <div id="riverDetailCard"></div>
               </div>
 
-              <div class="tbl-wrap" style="max-height:400px;">
+              <div class="tbl-wrap" style="max-height:380px;">
                 <table>
                   <thead>
                     <tr>
-                      <th>River &amp; Delta</th><th>Mouth</th><th>Nearest Station</th>
+                      <th>River &amp; Delta</th><th>Coast</th><th>Mouth</th><th>Station / Sea</th>
                     </tr>
                   </thead>
                   <tbody id="riverTableBody"></tbody>
                 </table>
+              </div>
+            </div>
+
+            <!-- SUB-VIEW 3: WEST COAST HILL TERRAIN & ZOOMED BEACH TYPES -->
+            <div id="earthTerrainView" style="display:none;">
+              <div class="lookup-section-card" style="padding:10px;">
+                <div class="chart-hdr" style="margin-bottom:6px;">
+                  <div class="chart-title">West Coast Hills &amp; Ghats Peaks (16)</div>
+                  <button id="zoomWesternGhatsBtn" type="button" class="btn btn-sm">View Full Ghats</button>
+                </div>
+                <div class="tbl-wrap" style="max-height:200px;">
+                  <table>
+                    <thead>
+                      <tr><th>Peak</th><th>Elev</th><th>Range / State</th></tr>
+                    </thead>
+                    <tbody id="peaksTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="lookup-section-card" style="padding:10px; margin-top:8px;">
+                <div class="chart-hdr" style="margin-bottom:6px;">
+                  <div class="chart-title">Coastal Beaches &amp; Surface Types</div>
+                  <span id="beachCountReadout" class="readout" style="font-size:0.70rem;">103 coastal beaches</span>
+                </div>
+                <div class="earth-coast-pills">
+                  <button type="button" class="lookup-chip active" data-beach-coast="all">All Coasts</button>
+                  <button type="button" class="lookup-chip" data-beach-coast="west">West Coast</button>
+                  <button type="button" class="lookup-chip" data-beach-coast="east">East Coast</button>
+                  <button type="button" class="lookup-chip" data-beach-coast="typed">Geomorphic Only</button>
+                </div>
+                <div class="tbl-wrap" style="max-height:240px;">
+                  <table>
+                    <thead>
+                      <tr><th>Beach (Click to Zoom Z14)</th><th>Coast</th><th>Type / Surface</th></tr>
+                    </thead>
+                    <tbody id="beachesTableBody"></tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </div>
@@ -1611,7 +1687,9 @@
   </div>
 
   <script src="site_data.js"></script>
-  <script src="lookup_data/east_coast_rivers.js"></script>
+  <script src="lookup_data/coastal_rivers.js"></script>
+  <script src="lookup_data/west_terrain.js"></script>
+  <script src="lookup_data/coastal_beaches.js"></script>
   <script src="assets/leaflet/leaflet.js"></script>
   <script>
     const D = window.OCEAN_DATA;
