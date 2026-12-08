@@ -1,12 +1,10 @@
 /**
  * East Coast Interactive Earth, 38 Stations & Rivers Explorer
- * Instant zero-key Satellite HD (Leaflet + Esri World Imagery) with optional
- * Google Maps Platform Satellite (2D) & Photorealistic 3D (<gmp-map-3d>) modes.
+ * 100% free, zero-API-key Satellite HD (Esri World Imagery), Topo Relief,
+ * OSM Street, and Dark Basemap explorer with 38 East Coast stations & 16 major rivers.
  */
 (function (globalScope) {
   "use strict";
-
-  const GMAPS_KEY_STORAGE = "ocean_atlas_gmaps_key";
 
   let lMap = null;
   let baseLayers = {};
@@ -20,10 +18,10 @@
   const riverLayersById = new Map();
   const mouthMarkersById = new Map();
 
-  let activeBasemap = "satellite"; // "satellite" | "osm" | "dark" | "google2d" | "google3d"
+  let activeBasemap = "satellite"; // "satellite" | "topo" | "osm" | "dark"
   let activeSubView = "stations"; // "stations" | "rivers"
   let selectedStationId = 1;
-  let selectedRiverId = null;
+  let selectedRiverId = null; // null by default so all 16 rivers render uniformly until user clicks one
 
   const layersVisible = {
     stations: true,
@@ -31,13 +29,6 @@
     mouths: true,
     labels: true,
   };
-
-  // Google Maps Platform runtime references
-  let gmapsScriptLoadedKey = null;
-  let gMap2D = null;
-  let gMap2DOverlays = [];
-  let gMap2DInfoWin = null;
-  let gMap3DEl = null;
 
   function getOceanData() {
     return globalScope.OCEAN_DATA || { stations: [], station_years: [] };
@@ -102,20 +93,8 @@
     el.textContent = `${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E · Z${zoom} (${tier})`;
   }
 
-  function setStatusMessage(msg) {
-    const el = document.getElementById("earthStatusBadge");
-    if (!el) return;
-    if (!msg) {
-      el.style.display = "none";
-      el.textContent = "";
-    } else {
-      el.style.display = "inline-flex";
-      el.textContent = msg;
-    }
-  }
-
   // ---------------------------------------------------------------------------
-  // Leaflet Satellite HD & Carto Explorer (Zero-Key Instant Default)
+  // Leaflet Free Satellite HD, Topo, OSM & Dark Explorer (Zero API Key)
   // ---------------------------------------------------------------------------
   function initLeafletMap() {
     if (leafletInitialized || typeof globalScope.L === "undefined") return;
@@ -142,14 +121,24 @@
           attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
         }
       ),
+      topo: L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+        {
+          maxZoom: 19,
+          attribution: "Topo © Esri, USGS, NOAA",
+        }
+      ),
       osm: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
         attribution: "© OpenStreetMap contributors",
       }),
-      dark: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
-        maxZoom: 16,
-        attribution: "Basemap © Esri, HERE, Garmin, OpenStreetMap",
-      }),
+      dark: L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+        {
+          maxZoom: 16,
+          attribution: "Basemap © Esri, HERE, Garmin, OpenStreetMap",
+        }
+      ),
     };
 
     labelsLayer = L.tileLayer(
@@ -201,12 +190,11 @@
     mouthMarkersById.clear();
     stationMarkersById.clear();
 
-    // 1. Draw East Coast river channels (casing + river cyan stroke)
+    // 1. Draw East Coast river channels (all rivers cyan; active selected river highlighted)
     rivers.forEach((rv) => {
-      const isSelected = rv.id === selectedRiverId;
+      const isSelected = Boolean(selectedRiverId && rv.id === selectedRiverId);
       const group = L.layerGroup();
       rv.segments.forEach((seg) => {
-        // Dark contrast casing so rivers stay readable on bright aerial beaches/deltas
         L.polyline(seg, {
           color: "#09111f",
           weight: isSelected ? 6 : 4,
@@ -217,17 +205,17 @@
 
         const mainLine = L.polyline(seg, {
           color: isSelected ? "#facc15" : "#38bdf8",
-          weight: isSelected ? 3.5 : 2.2,
-          opacity: isSelected ? 0.98 : 0.85,
+          weight: isSelected ? 3.5 : 2.3,
+          opacity: isSelected ? 0.98 : 0.88,
           lineCap: "round",
           lineJoin: "round",
         }).addTo(group);
 
         mainLine.on("click", () => selectRiver(rv.id, true));
-        mainLine.bindTooltip(`<strong>${rv.name}</strong><br/><span style="opacity:.8">${rv.estuary}</span>`, {
-          sticky: true,
-          className: "earth-leaflet-tip",
-        });
+        mainLine.bindTooltip(
+          `<strong>${rv.name}</strong><br/><span style="opacity:.8">${rv.estuary}</span>`,
+          { sticky: true, className: "earth-leaflet-tip" }
+        );
       });
       group.addTo(riversLayerGroup);
       riverLayersById.set(rv.id, group);
@@ -242,7 +230,10 @@
           <circle cx="12" cy="12" r="3" fill="#ffffff"/>
         </svg>`,
       });
-      const mMarker = L.marker(rv.mouth, { icon: mouthIcon, zIndexOffset: isSelected ? 600 : 250 });
+      const mMarker = L.marker(rv.mouth, {
+        icon: mouthIcon,
+        zIndexOffset: isSelected ? 600 : 250,
+      });
       mMarker.bindTooltip(
         `<strong>${rv.name} Mouth</strong><br/>${rv.estuary}<br/>Nearest: ${rv.nearest_stations[0].name} (${rv.nearest_stations[0].dist_km} km)`,
         { direction: "top", offset: [0, -8], className: "earth-leaflet-tip" }
@@ -306,300 +297,21 @@
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Google Maps Platform (Maps JS API v=weekly & Photorealistic 3D Maps)
-  // Zero keys hardcoded; optional user-supplied key stored in localStorage only.
-  // ---------------------------------------------------------------------------
-  function getStoredGoogleKey() {
-    try {
-      return (localStorage.getItem(GMAPS_KEY_STORAGE) || "").trim();
-    } catch (_) {
-      return "";
-    }
-  }
-
-  function setStoredGoogleKey(key) {
-    try {
-      if (key) localStorage.setItem(GMAPS_KEY_STORAGE, key.trim());
-      else localStorage.removeItem(GMAPS_KEY_STORAGE);
-    } catch (_) {}
-  }
-
-  // Source: Google Maps Platform Code Assist
-  function loadGoogleMapsBootstrap(apiKey) {
-    if (gmapsScriptLoadedKey === apiKey && globalScope.google && globalScope.google.maps && globalScope.google.maps.importLibrary) {
-      return Promise.resolve();
-    }
-    return new Promise((resolve, reject) => {
-      // Remove stale bootstrap if key changed
-      if (gmapsScriptLoadedKey && gmapsScriptLoadedKey !== apiKey) {
-        gMap2D = null;
-        gMap3DEl = null;
-      }
-      if (!globalScope.google || !globalScope.google.maps || !globalScope.google.maps.importLibrary) {
-        ((g) => {
-          var h, a, k, p = "The Google Maps JavaScript API", c = "google", l = "importLibrary", q = "__ib__", m = document, b = window;
-          b = b[c] || (b[c] = {});
-          var d = b.maps || (b.maps = {}), r = new Set(), e = new URLSearchParams();
-          var u = () => h || (h = new Promise(async (f, n) => {
-            await (a = m.createElement("script"));
-            e.set("libraries", [...r] + "");
-            for (k in g) e.set(k.replace(/[A-Z]/g, (t) => "_" + t[0].toLowerCase()), g[k]);
-            e.set("callback", c + ".maps." + q);
-            a.src = `https://maps.${c}apis.com/maps/api/js?` + e;
-            d[q] = f;
-            a.onerror = () => (h = n(Error(p + " could not load.")));
-            m.head.append(a);
-          }));
-          d[l] ? console.warn(p + " only loads once.") : (d[l] = (f, ...n) => r.add(f) && u().then(() => d[l](f, ...n)));
-        })({ key: apiKey, v: "weekly" });
-      }
-      gmapsScriptLoadedKey = apiKey;
-      resolve();
-    });
-  }
-
-  async function activateGoogle2D(apiKey) {
-    const gDiv = document.getElementById("stationGoogleMap");
-    if (!gDiv) return;
-    setStatusMessage("Loading Google Maps Satellite (2D)...");
-    try {
-      await loadGoogleMapsBootstrap(apiKey);
-      const { Map, Polyline, InfoWindow } = await globalScope.google.maps.importLibrary("maps");
-      const { AdvancedMarkerElement, PinElement } = await globalScope.google.maps.importLibrary("marker");
-
-      const centerTarget = getActiveTargetCoords();
-      if (!gMap2D) {
-        gMap2D = new Map(gDiv, {
-          center: { lat: centerTarget.lat, lng: centerTarget.lng },
-          zoom: centerTarget.zoom || 6,
-          mapId: "DEMO_MAP_ID",
-          mapTypeId: "hybrid",
-          gestureHandling: "greedy",
-          internalUsageAttributionIds: ["gmp_git_agentskills_v1"],
-        });
-        gMap2DInfoWin = new InfoWindow();
-      } else {
-        gMap2D.setCenter({ lat: centerTarget.lat, lng: centerTarget.lng });
-      }
-
-      renderGoogle2DOverlays(Polyline, AdvancedMarkerElement, PinElement);
-      setStatusMessage("");
-    } catch (err) {
-      setStatusMessage("Google Maps failed to load — verify key or referrer restrictions. Reverted to Satellite HD.");
-      switchBasemap("satellite");
-    }
-  }
-
-  function renderGoogle2DOverlays(Polyline, AdvancedMarkerElement, PinElement) {
-    if (!gMap2D) return;
-    gMap2DOverlays.forEach((ov) => {
-      if (typeof ov.setMap === "function") ov.setMap(null);
-      else if ("map" in ov) ov.map = null;
-    });
-    gMap2DOverlays = [];
-
-    const rivers = getRiversData();
-    const D = getOceanData();
-
-    if (layersVisible.rivers) {
-      rivers.forEach((rv) => {
-        const isSel = rv.id === selectedRiverId;
-        rv.segments.forEach((seg) => {
-          const line = new Polyline({
-            path: seg.map(([lt, ln]) => ({ lat: lt, lng: ln })),
-            geodesic: true,
-            strokeColor: isSel ? "#facc15" : "#38bdf8",
-            strokeOpacity: isSel ? 0.98 : 0.88,
-            strokeWeight: isSel ? 4 : 2.5,
-          });
-          line.setMap(gMap2D);
-          line.addListener("click", () => selectRiver(rv.id, true));
-          gMap2DOverlays.push(line);
-        });
-      });
-    }
-
-    if (layersVisible.mouths && AdvancedMarkerElement && PinElement) {
-      rivers.forEach((rv) => {
-        const isSel = rv.id === selectedRiverId;
-        const pin = new PinElement({
-          background: isSel ? "#facc15" : "#0ea5e9",
-          borderColor: "#09111f",
-          glyphColor: "#ffffff",
-          scale: isSel ? 1.05 : 0.8,
-        });
-        const marker = new AdvancedMarkerElement({
-          map: gMap2D,
-          position: { lat: rv.mouth[0], lng: rv.mouth[1] },
-          title: `${rv.name} Mouth`,
-          content: pin,
-        });
-        marker.addListener("click", () => {
-          selectRiver(rv.id, true);
-          if (gMap2DInfoWin) {
-            gMap2DInfoWin.setContent(`<div style="color:#0f172a"><strong>${rv.name}</strong><br/>${rv.estuary}</div>`);
-            gMap2DInfoWin.open({ anchor: marker, map: gMap2D });
-          }
-        });
-        gMap2DOverlays.push(marker);
-      });
-    }
-
-    if (layersVisible.stations && AdvancedMarkerElement && PinElement) {
-      D.stations.forEach((st) => {
-        const isSel = st.id === selectedStationId;
-        const pin = new PinElement({
-          background: phColor(st.mean_ph),
-          borderColor: isSel ? "#ffffff" : "#0b1322",
-          glyphColor: "#0b1322",
-          glyphText: isSel ? String(st.id) : "",
-          scale: isSel ? 1.15 : 0.78,
-        });
-        const marker = new AdvancedMarkerElement({
-          map: gMap2D,
-          position: { lat: st.lat, lng: st.lon },
-          title: `${st.name} (pH ${st.mean_ph.toFixed(4)})`,
-          content: pin,
-        });
-        marker.addListener("click", () => {
-          selectStation(st.id, true);
-          if (gMap2DInfoWin) {
-            gMap2DInfoWin.setContent(
-              `<div style="color:#0f172a"><strong>#${st.id} ${st.name}</strong><br/>Mean pH: ${st.mean_ph.toFixed(4)}</div>`
-            );
-            gMap2DInfoWin.open({ anchor: marker, map: gMap2D });
-          }
-        });
-        gMap2DOverlays.push(marker);
-      });
-    }
-  }
-
-  async function activateGoogle3D(apiKey) {
-    const host = document.getElementById("stationGoogle3DHost");
-    if (!host) return;
-    // CF3 guard: Photorealistic 3D requires WebGL2
-    const testCanvas = document.createElement("canvas");
-    const hasWebGL2 = Boolean(testCanvas.getContext("webgl2"));
-    if (!hasWebGL2) {
-      setStatusMessage("WebGL2 is unavailable in this browser; using Satellite HD.");
-      switchBasemap("satellite");
-      return;
-    }
-
-    setStatusMessage("Loading Photorealistic 3D Earth (<gmp-map-3d>)...");
-    try {
-      await loadGoogleMapsBootstrap(apiKey);
-      const maps3d = await globalScope.google.maps.importLibrary("maps3d");
-      const target = getActiveTargetCoords();
-
-      if (!gMap3DEl) {
-        host.innerHTML = "";
-        const { Map3DElement, MapMode } = maps3d;
-        gMap3DEl = new Map3DElement({
-          center: { lat: target.lat, lng: target.lng, altitude: 0 },
-          range: 18000,
-          tilt: 60,
-          heading: 0,
-        });
-        gMap3DEl.mode = (MapMode && MapMode.HYBRID) || "HYBRID";
-        gMap3DEl.setAttribute("internal-usage-attribution-ids", "gmp_git_agentskills_v1");
-        gMap3DEl.style.width = "100%";
-        gMap3DEl.style.height = "100%";
-        gMap3DEl.style.display = "block";
-        host.appendChild(gMap3DEl);
-      } else {
-        gMap3DEl.center = { lat: target.lat, lng: target.lng, altitude: 0 };
-        gMap3DEl.range = 12000;
-      }
-      setStatusMessage("");
-    } catch (err) {
-      setStatusMessage("Google 3D Maps failed to load — reverted to Satellite HD.");
-      switchBasemap("satellite");
-    }
-  }
-
-  function getActiveTargetCoords() {
-    if (activeSubView === "rivers" && selectedRiverId) {
-      const rv = getRiversData().find((r) => r.id === selectedRiverId);
-      if (rv) return { lat: rv.mouth[0], lng: rv.mouth[1], zoom: 12 };
-    }
-    const D = getOceanData();
-    const st = D.stations.find((s) => s.id === selectedStationId) || D.stations[0];
-    if (st) return { lat: st.lat, lng: st.lon, zoom: 12 };
-    return { lat: 14.8, lng: 82.6, zoom: 6 };
-  }
-
-  // ---------------------------------------------------------------------------
-  // Basemap Switcher (Esri Satellite / OSM / Dark Carto / Google 2D / Google 3D)
-  // ---------------------------------------------------------------------------
   function switchBasemap(mode) {
-    if (mode === "google2d" || mode === "google3d") {
-      const key = getStoredGoogleKey();
-      if (!key) {
-        openGoogleKeyModal(mode);
-        return;
-      }
-    }
-
-    activeBasemap = mode;
+    activeBasemap = baseLayers[mode] ? mode : "satellite";
     document.querySelectorAll("[data-earth-basemap]").forEach((btn) => {
-      btn.classList.toggle("active", btn.getAttribute("data-earth-basemap") === mode);
+      btn.classList.toggle("active", btn.getAttribute("data-earth-basemap") === activeBasemap);
     });
 
-    const leafletEl = document.getElementById("stationLeafletMap");
-    const g2El = document.getElementById("stationGoogleMap");
-    const g3El = document.getElementById("stationGoogle3DHost");
-
-    if (mode === "google2d") {
-      if (leafletEl) leafletEl.style.display = "none";
-      if (g3El) g3El.style.display = "none";
-      if (g2El) g2El.style.display = "block";
-      activateGoogle2D(getStoredGoogleKey());
-      return;
-    }
-
-    if (mode === "google3d") {
-      if (leafletEl) leafletEl.style.display = "none";
-      if (g2El) g2El.style.display = "none";
-      if (g3El) g3El.style.display = "block";
-      activateGoogle3D(getStoredGoogleKey());
-      return;
-    }
-
-    // Leaflet modes
-    setStatusMessage("");
-    if (g2El) g2El.style.display = "none";
-    if (g3El) g3El.style.display = "none";
-    if (leafletEl) leafletEl.style.display = "block";
     if (!leafletInitialized) initLeafletMap();
     if (lMap) {
       Object.values(baseLayers).forEach((ly) => {
         if (lMap.hasLayer(ly)) lMap.removeLayer(ly);
       });
-      if (baseLayers[mode]) baseLayers[mode].addTo(lMap);
+      if (baseLayers[activeBasemap]) baseLayers[activeBasemap].addTo(lMap);
       syncLayerVisibility();
       setTimeout(() => lMap.invalidateSize(), 60);
     }
-  }
-
-  // ---------------------------------------------------------------------------
-  // Google Maps Key Modal
-  // ---------------------------------------------------------------------------
-  let pendingGoogleMode = "google2d";
-
-  function openGoogleKeyModal(requestedMode) {
-    pendingGoogleMode = requestedMode || "google2d";
-    const modal = document.getElementById("gmapsKeyModal");
-    const input = document.getElementById("gmapsKeyInput");
-    if (input) input.value = getStoredGoogleKey();
-    if (modal) modal.style.display = "flex";
-  }
-
-  function closeGoogleKeyModal() {
-    const modal = document.getElementById("gmapsKeyModal");
-    if (modal) modal.style.display = "none";
   }
 
   // ---------------------------------------------------------------------------
@@ -608,13 +320,7 @@
   function flyMapTo(lat, lng, zoom) {
     updateGoogleEarthLink(lat, lng, zoom >= 14 ? 4000 : 18000);
     updateCursorReadout(lat, lng, zoom);
-    if (activeBasemap === "google2d" && gMap2D) {
-      gMap2D.panTo({ lat, lng });
-      gMap2D.setZoom(zoom);
-    } else if (activeBasemap === "google3d" && gMap3DEl) {
-      gMap3DEl.center = { lat, lng, altitude: 0 };
-      gMap3DEl.range = zoom >= 14 ? 4500 : 16000;
-    } else if (lMap) {
+    if (lMap) {
       lMap.flyTo([lat, lng], zoom, { duration: 0.75 });
     }
   }
@@ -628,12 +334,10 @@
     const sel = document.getElementById("stationSelect");
     if (sel && Number(sel.value) !== st.id) sel.value = String(st.id);
 
-    // Update active row highlighting
     document.querySelectorAll("#stationTableBody tr[data-station-id]").forEach((tr) => {
       tr.classList.toggle("is-selected", Number(tr.getAttribute("data-station-id")) === st.id);
     });
 
-    // Update nearest river badge for station
     const nearEl = document.getElementById("stationNearbyRiver");
     const nearInfo = getNearestRiverForStation(st);
     if (nearEl && nearInfo) {
@@ -724,6 +428,13 @@
     const rvPane = document.getElementById("earthRiversView");
     if (stPane) stPane.style.display = activeSubView === "stations" ? "block" : "none";
     if (rvPane) rvPane.style.display = activeSubView === "rivers" ? "block" : "none";
+
+    if (activeSubView === "rivers" && !selectedRiverId) {
+      const rvSel = document.getElementById("riverSelect");
+      const firstId = rvSel ? rvSel.value : getRiversData()[0]?.id;
+      if (firstId) selectRiver(firstId, false);
+    }
+
     if (activeSubView === "stations") {
       drawStationProfileCanvas();
       drawStationLine();
@@ -761,14 +472,12 @@
     const minPh = 8.01;
     const maxPh = 8.135;
 
-    // South -> North left-to-right (8°N Tamil Nadu -> 22°N Bengal)
     const xOfLat = (lat) => pad.l + ((lat - minLat) / (maxLat - minLat)) * cw;
     const yOfPh = (ph) => pad.t + ch - ((ph - minPh) / (maxPh - minPh)) * ch;
 
     ctx.clearRect(0, 0, cssW, cssH);
     ctx.font = "10px Fira Code, monospace";
 
-    // Horizontal grid lines (pH)
     [8.02, 8.07, 8.12].forEach((ph) => {
       const y = yOfPh(ph);
       ctx.strokeStyle = cBorder;
@@ -782,7 +491,6 @@
       ctx.fillText(ph.toFixed(2), pad.l - 5, y + 3);
     });
 
-    // Latitude labels
     [8, 12, 16, 20].forEach((lt) => {
       const x = xOfLat(lt);
       ctx.fillStyle = cMuted;
@@ -790,19 +498,18 @@
       ctx.fillText(`${lt}°N`, x, cssH - 6);
     });
 
-    // River mouth vertical ticks along bottom axis
     rivers.forEach((rv) => {
       if (rv.mouth[0] < minLat || rv.mouth[0] > maxLat) return;
       const x = xOfLat(rv.mouth[0]);
-      ctx.strokeStyle = rv.id === selectedRiverId ? "#facc15" : "rgba(56, 189, 248, 0.45)";
-      ctx.lineWidth = rv.id === selectedRiverId ? 1.8 : 1;
+      const isSel = Boolean(selectedRiverId && rv.id === selectedRiverId);
+      ctx.strokeStyle = isSel ? "#facc15" : "rgba(56, 189, 248, 0.45)";
+      ctx.lineWidth = isSel ? 1.8 : 1;
       ctx.beginPath();
       ctx.moveTo(x, pad.t + ch - 5);
       ctx.lineTo(x, pad.t + ch + 2);
       ctx.stroke();
     });
 
-    // Connect stations sorted by latitude
     const sorted = [...D.stations].sort((a, b) => a.lat - b.lat);
     ctx.strokeStyle = "rgba(20, 184, 166, 0.55)";
     ctx.lineWidth = 1.4;
@@ -815,7 +522,6 @@
     });
     ctx.stroke();
 
-    // Draw station dots
     D.stations.forEach((s) => {
       const x = xOfLat(s.lat);
       const y = yOfPh(s.mean_ph);
@@ -893,7 +599,6 @@
       ctx.fillText(String(yrs[i]), xPos(i), cssH - 6);
     }
 
-    // Subtle area fill + line
     const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ch);
     grad.addColorStop(0, "rgba(20, 184, 166, 0.28)");
     grad.addColorStop(1, "rgba(20, 184, 166, 0.01)");
@@ -946,7 +651,7 @@
         const tr = document.createElement("tr");
         tr.setAttribute("data-river-id", r.id);
         tr.style.cursor = "pointer";
-        if (r.id === selectedRiverId) tr.classList.add("is-selected");
+        if (selectedRiverId && r.id === selectedRiverId) tr.classList.add("is-selected");
         tr.innerHTML = `<td><strong>${r.name}</strong><div class="lookup-subline">${r.estuary}</div></td><td class="mono-num">${r.mouth[0].toFixed(2)}°N, ${r.mouth[1].toFixed(2)}°E</td><td>${r.nearest_stations[0].name} <span class="mono-num">(${r.nearest_stations[0].dist_km} km)</span></td>`;
         tr.addEventListener("click", () => selectRiver(r.id, true));
         tbody.appendChild(tr);
@@ -978,10 +683,6 @@
       });
       rvSel.addEventListener("change", () => selectRiver(rvSel.value, true));
     }
-
-    if (!selectedRiverId && rivers.length) {
-      selectedRiverId = "mahanadi";
-    }
   }
 
   function activateStationsTab() {
@@ -1001,12 +702,10 @@
     renderRiversTable("");
     const rivers = getRiversData();
     if (rivers.length) {
-      const initRv = rivers.find((r) => r.id === selectedRiverId) || rivers[0];
-      renderRiverDetailCard(initRv);
+      renderRiverDetailCard(rivers[0]);
     }
     selectStation(1, false);
 
-    // Unified search across Stations & Rivers
     const searchEl = document.getElementById("stationSearch");
     if (searchEl) {
       searchEl.addEventListener("input", (e) => {
@@ -1016,17 +715,14 @@
       });
     }
 
-    // Sub-view switcher (Stations vs East Rivers)
     document.querySelectorAll("[data-earth-view]").forEach((btn) => {
       btn.addEventListener("click", () => switchSubView(btn.getAttribute("data-earth-view")));
     });
 
-    // Basemap buttons
     document.querySelectorAll("[data-earth-basemap]").forEach((btn) => {
       btn.addEventListener("click", () => switchBasemap(btn.getAttribute("data-earth-basemap")));
     });
 
-    // Layer checkboxes
     const bindLayerToggle = (id, key) => {
       const cb = document.getElementById(id);
       if (!cb) return;
@@ -1034,9 +730,6 @@
       cb.addEventListener("change", () => {
         layersVisible[key] = Boolean(cb.checked);
         syncLayerVisibility();
-        if (activeBasemap === "google2d" && gMap2D && globalScope.google?.maps) {
-          activateGoogle2D(getStoredGoogleKey());
-        }
       });
     };
     bindLayerToggle("earthLayerStations", "stations");
@@ -1044,19 +737,12 @@
     bindLayerToggle("earthLayerMouths", "mouths");
     bindLayerToggle("earthLayerLabels", "labels");
 
-    // Quick zoom buttons
     const fitBtn = document.getElementById("earthFitCoastBtn");
     if (fitBtn) {
       fitBtn.addEventListener("click", () => {
-        if (activeBasemap === "google2d" && gMap2D) {
-          gMap2D.setCenter({ lat: 14.8, lng: 82.6 });
-          gMap2D.setZoom(6);
-        } else if (activeBasemap === "google3d" && gMap3DEl) {
-          gMap3DEl.center = { lat: 14.8, lng: 82.6, altitude: 0 };
-          gMap3DEl.range = 1600000;
-        } else if (lMap) {
-          lMap.flyTo([14.8, 82.6], 6, { duration: 0.75 });
-        }
+        selectedRiverId = null;
+        renderLeafletVectors();
+        if (lMap) lMap.flyTo([14.8, 82.6], 6, { duration: 0.75 });
       });
     }
 
@@ -1069,7 +755,6 @@
       });
     }
 
-    // Drawer collapse toggle
     const drawerBtn = document.getElementById("stationDrawerToggleBtn");
     const drawerEl = document.getElementById("stationsInspectorDrawer");
     if (drawerBtn && drawerEl) {
@@ -1087,37 +772,6 @@
       });
     }
 
-    // Google Maps API Key modal bindings
-    const keyBtn = document.getElementById("earthGoogleKeyBtn");
-    if (keyBtn) keyBtn.addEventListener("click", () => openGoogleKeyModal(activeBasemap === "google3d" ? "google3d" : "google2d"));
-
-    const closeModalBtn = document.getElementById("gmapsKeyCancelBtn");
-    if (closeModalBtn) closeModalBtn.addEventListener("click", closeGoogleKeyModal);
-
-    const clearKeyBtn = document.getElementById("gmapsKeyClearBtn");
-    if (clearKeyBtn) {
-      clearKeyBtn.addEventListener("click", () => {
-        setStoredGoogleKey("");
-        const inp = document.getElementById("gmapsKeyInput");
-        if (inp) inp.value = "";
-        closeGoogleKeyModal();
-        switchBasemap("satellite");
-      });
-    }
-
-    const saveKeyBtn = document.getElementById("gmapsKeySaveBtn");
-    if (saveKeyBtn) {
-      saveKeyBtn.addEventListener("click", () => {
-        const inp = document.getElementById("gmapsKeyInput");
-        const val = inp ? inp.value.trim() : "";
-        if (!val) return;
-        setStoredGoogleKey(val);
-        closeGoogleKeyModal();
-        switchBasemap(pendingGoogleMode || "google2d");
-      });
-    }
-
-    // Listen to tabchange, themechange, resize
     window.addEventListener("tabchange", (e) => {
       if (e && e.detail && e.detail.tab === "stations") {
         activateStationsTab();
@@ -1135,7 +789,6 @@
       }
     });
 
-    // Expose safe global hooks so legacy calls to drawStationMap()/drawStationLine() work seamlessly
     globalScope.drawStationMap = drawStationProfileCanvas;
     globalScope.drawStationLine = drawStationLine;
     globalScope.StationsEarthExplorer = {

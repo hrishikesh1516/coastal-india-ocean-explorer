@@ -864,9 +864,7 @@
       background: var(--bg-canvas);
       overflow: hidden;
     }
-    #stationLeafletMap,
-    #stationGoogleMap,
-    #stationGoogle3DHost {
+    #stationLeafletMap {
       position: absolute;
       inset: 0;
       width: 100%;
@@ -884,17 +882,14 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 10px 12px;
-      width: 300px;
+      width: 310px;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
     }
     .earth-basemap-row {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 4px;
       margin-bottom: 6px;
-    }
-    .earth-basemap-row.is-google {
-      grid-template-columns: 1fr 1fr;
     }
     .earth-layer-checks {
       display: grid;
@@ -1407,8 +1402,6 @@
       <div id="tab-stations" class="panel gis-workspace">
         <div id="stationEarthStage">
           <div id="stationLeafletMap"></div>
-          <div id="stationGoogleMap" style="display:none;"></div>
-          <div id="stationGoogle3DHost" style="display:none;"></div>
 
           <!-- Floating Top-Left Earth & Layer Control HUD -->
           <div class="earth-hud-panel" id="earthHudPanel">
@@ -1417,18 +1410,15 @@
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10"/></svg>
                 Coast, Stations &amp; Rivers Map
               </span>
-              <button id="earthGoogleKeyBtn" type="button" class="lookup-chip" title="Configure Google Maps / 3D API Key">GMaps Key</button>
+              <span class="readout" style="color:var(--success);">Free · Z19</span>
             </div>
 
-            <div class="hud-label" style="margin-bottom:4px;">Basemap Imagery (Zoom up to Z19 Beach Detail)</div>
+            <div class="hud-label" style="margin-bottom:4px;">Basemap Imagery (Zoom to Beach / Delta)</div>
             <div class="earth-basemap-row">
               <button type="button" class="lookup-chip active" data-earth-basemap="satellite">Satellite HD</button>
-              <button type="button" class="lookup-chip" data-earth-basemap="osm">Map / Terrain</button>
+              <button type="button" class="lookup-chip" data-earth-basemap="topo">Topo Relief</button>
+              <button type="button" class="lookup-chip" data-earth-basemap="osm">Street Map</button>
               <button type="button" class="lookup-chip" data-earth-basemap="dark">Dark Basemap</button>
-            </div>
-            <div class="earth-basemap-row is-google">
-              <button type="button" class="lookup-chip" data-earth-basemap="google2d">Google Satellite</button>
-              <button type="button" class="lookup-chip" data-earth-basemap="google3d">Google Earth 3D</button>
             </div>
 
             <div class="earth-layer-checks">
@@ -1443,7 +1433,6 @@
               <button id="zoomStationBeachBtn" type="button" class="btn btn-sm">Zoom Beach</button>
               <a id="openGoogleEarthBtn" href="https://earth.google.com/web/@14.80000,82.60000,15a,1800000d,35y,0h,45t,0r" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Google Earth ↗</a>
             </div>
-            <div id="earthStatusBadge" class="earth-status-badge"></div>
           </div>
 
           <!-- Floating Bottom-Left Legend & Live Coordinate Readout -->
@@ -1546,24 +1535,6 @@
         <button id="stationDrawerToggleBtn" type="button" class="stations-drawer-toggle" title="Collapse Explorer" aria-label="Toggle East Coast Explorer">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
-
-        <!-- Optional Google Maps API Key Modal -->
-        <div id="gmapsKeyModal" class="earth-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="gmapsKeyModalTitle">
-          <div class="earth-modal">
-            <div class="chart-hdr" style="margin-bottom:8px;">
-              <div id="gmapsKeyModalTitle" class="chart-title" style="font-size:0.95rem;">Enable Google Maps Satellite &amp; 3D Earth</div>
-              <button id="gmapsKeyCancelBtn" type="button" class="btn btn-sm">Close</button>
-            </div>
-            <p style="font-size:0.78rem; color:var(--text-muted); line-height:1.5; margin:0 0 10px;">
-              High-resolution <strong>Satellite HD</strong> is already active for free with zero setup. To switch basemaps to official <strong>Google Maps Satellite</strong> or <strong>Photorealistic 3D Maps</strong>, paste your own prototype <a href="https://mapsplatform.google.com/maps-demo-key?utm_campaign=gmp_git_agentskills_v1" target="_blank" rel="noopener noreferrer" style="color:var(--border-focus);">Maps Demo Key</a> or HTTP-referrer-restricted Google Cloud key below (stored only in your browser's local storage).
-            </p>
-            <input id="gmapsKeyInput" type="password" placeholder="Paste Google Maps Platform API Key (AIza...)" style="margin-bottom:10px; font-family:var(--font-mono);" />
-            <div style="display:flex; gap:8px; justify-content:flex-end;">
-              <button id="gmapsKeyClearBtn" type="button" class="btn btn-sm">Clear Saved Key</button>
-              <button id="gmapsKeySaveBtn" type="button" class="btn btn-primary btn-sm">Save &amp; Switch View</button>
-            </div>
-          </div>
-        </div>
       </div>
 
       <!-- TAB 4: DATA TABLES & EXPORT -->
