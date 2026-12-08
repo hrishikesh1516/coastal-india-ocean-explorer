@@ -345,7 +345,61 @@
     lastResult: null,
     showGrid: false,
     showHeatmap: true,
+    showLabels: true,
   };
+
+  let lLookupMap = null;
+  let lLookupLabelsLayer = null;
+
+  function initLookupSatelliteMap() {
+    if (lLookupMap || typeof globalScope.L === "undefined") return;
+    const host = document.getElementById("lookupSatelliteMap");
+    if (!host) return;
+    const L = globalScope.L;
+    lLookupMap = L.map(host, {
+      center: [DEFAULT_VIEW.centerLat, DEFAULT_VIEW.centerLon],
+      zoom: 5.5,
+      minZoom: 4,
+      maxZoom: 19,
+      zoomSnap: 0,
+      zoomControl: false,
+      attributionControl: false,
+      dragging: false,
+      scrollWheelZoom: false,
+      doubleClickZoom: false,
+      boxZoom: false,
+      keyboard: false,
+      touchZoom: false,
+    });
+
+    L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      {
+        maxZoom: 19,
+        attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
+      }
+    ).addTo(lLookupMap);
+
+    lLookupLabelsLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+      {
+        maxZoom: 19,
+        pane: "overlayPane",
+      }
+    );
+    if (uiState.showLabels) {
+      lLookupLabelsLayer.addTo(lLookupMap);
+    }
+  }
+
+  function syncLookupSatelliteLabels() {
+    if (!lLookupMap || !lLookupLabelsLayer) return;
+    if (uiState.showLabels) {
+      if (!lLookupMap.hasLayer(lLookupLabelsLayer)) lLookupMap.addLayer(lLookupLabelsLayer);
+    } else if (lLookupMap.hasLayer(lLookupLabelsLayer)) {
+      lLookupMap.removeLayer(lLookupLabelsLayer);
+    }
+  }
 
   // Scientific multi-stop colormaps matching Biotic-Abiotic (plasma, viridis, cividis, magma, turbo, ocean)
   const CMAPS = {
@@ -541,10 +595,19 @@
 
   const REGION = { latMin: 5.0, latMax: 25.0, lonMin: 65.0, lonMax: 90.0 };
   const COS_REF = Math.cos(15.0 * DEG_TO_RAD);
-  const MAP_PAD = { l: 50, r: 16, t: 16, b: 32 };
+  const MAP_PAD = { l: 0, r: 0, t: 0, b: 0 };
   const DEFAULT_VIEW = { zoom: 1.0, centerLon: 77.5, centerLat: 15.0 };
   const MIN_ZOOM = 1.0;
-  const MAX_ZOOM = 16.0;
+  const MAX_ZOOM = 64.0;
+
+  function mercYDeg(lat) {
+    const cl = Math.max(-85.05, Math.min(85.05, lat));
+    return Math.log(Math.tan(Math.PI * 0.25 + cl * DEG_TO_RAD * 0.5)) / DEG_TO_RAD;
+  }
+
+  function invMercYDeg(yDeg) {
+    return (2.0 * Math.atan(Math.exp(yDeg * DEG_TO_RAD)) - Math.PI * 0.5) / DEG_TO_RAD;
+  }
 
   const mapState = {
     zoom: DEFAULT_VIEW.zoom,
@@ -575,22 +638,23 @@
     const ch = H - MAP_PAD.t - MAP_PAD.b;
     const cx = MAP_PAD.l + cw * 0.5;
     const cy = MAP_PAD.t + ch * 0.5;
-    const baseScale = Math.min(cw / (25.0 * COS_REF), ch / 20.0);
+    const mercSpan = mercYDeg(REGION.latMax) - mercYDeg(REGION.latMin);
+    const baseScale = Math.min((cw * 0.88) / 25.0, (ch * 0.86) / mercSpan);
     const scale = baseScale * mapState.zoom;
     return { W, H, cw, ch, cx, cy, baseScale, scale };
   }
 
   function projectGeo(lon, lat, geom) {
     return {
-      x: geom.cx + (lon - mapState.centerLon) * COS_REF * geom.scale,
-      y: geom.cy - (lat - mapState.centerLat) * geom.scale,
+      x: geom.cx + (lon - mapState.centerLon) * geom.scale,
+      y: geom.cy - (mercYDeg(lat) - mercYDeg(mapState.centerLat)) * geom.scale,
     };
   }
 
   function unprojectGeo(x, y, geom) {
     return {
-      lon: mapState.centerLon + (x - geom.cx) / (COS_REF * geom.scale),
-      lat: mapState.centerLat - (y - geom.cy) / geom.scale,
+      lon: mapState.centerLon + (x - geom.cx) / geom.scale,
+      lat: invMercYDeg(mercYDeg(mapState.centerLat) - (y - geom.cy) / geom.scale),
     };
   }
 
@@ -729,18 +793,29 @@
 
     ctx.clearRect(0, 0, geom.W, geom.H);
 
+    // Synchronize Leaflet Satellite HD viewport underneath
+    if (!lLookupMap) initLookupSatelliteMap();
+    const hasSatellite = Boolean(lLookupMap);
+    if (lLookupMap) {
+      const lZoom = Math.log2((geom.scale * 360.0) / 256.0);
+      lLookupMap.invalidateSize(false);
+      lLookupMap.setView([mapState.centerLat, mapState.centerLon], lZoom, { animate: false });
+    }
+
     // Clipped plot region
     ctx.save();
     ctx.beginPath();
     ctx.rect(MAP_PAD.l, MAP_PAD.t, geom.cw, geom.ch);
     ctx.clip();
 
-    // Ocean fill
-    ctx.fillStyle = cOcean;
-    ctx.fillRect(MAP_PAD.l, MAP_PAD.t, geom.cw, geom.ch);
+    // Fallback flat fill only if Leaflet failed to initialize
+    if (!hasSatellite) {
+      ctx.fillStyle = cOcean;
+      ctx.fillRect(MAP_PAD.l, MAP_PAD.t, geom.cw, geom.ch);
+    }
 
     // Dynamic graticule
-    const step = mapState.zoom >= 5 ? 1 : (mapState.zoom >= 2 ? 2 : 5);
+    const step = mapState.zoom >= 12 ? 0.5 : (mapState.zoom >= 5 ? 1 : (mapState.zoom >= 2 ? 2 : 5));
     const tl = unprojectGeo(MAP_PAD.l, MAP_PAD.t, geom);
     const br = unprojectGeo(geom.W - MAP_PAD.r, geom.H - MAP_PAD.b, geom);
     const lonStart = Math.floor(Math.max(-180, tl.lon) / step) * step;
@@ -748,7 +823,7 @@
     const latStart = Math.floor(Math.max(-90, br.lat) / step) * step;
     const latEnd = Math.ceil(Math.min(90, tl.lat) / step) * step;
 
-    ctx.strokeStyle = cGrid;
+    ctx.strokeStyle = hasSatellite ? "rgba(255, 255, 255, 0.14)" : cGrid;
     ctx.lineWidth = 1;
     for (let lo = lonStart; lo <= lonEnd; lo += step) {
       const p = projectGeo(lo, REGION.latMin, geom);
@@ -765,7 +840,7 @@
       ctx.stroke();
     }
 
-    // Domain dashed bounding box & smooth India Spatial Heatmap
+    // Domain dashed bounding box & Mercator-projected smooth Spatial Heatmap
     const bTL = projectGeo(REGION.lonMin, REGION.latMax, geom);
     const bBR = projectGeo(REGION.lonMax, REGION.latMin, geom);
 
@@ -778,39 +853,75 @@
         if (!offscreenHeatmap) {
           offscreenHeatmap = document.createElement("canvas");
         }
+        const mercH = grid.n_lat * 2;
         offscreenHeatmap.width = grid.n_lon;
-        offscreenHeatmap.height = grid.n_lat;
+        offscreenHeatmap.height = mercH;
         const octx = offscreenHeatmap.getContext("2d");
-        const img = octx.createImageData(grid.n_lon, grid.n_lat);
+        const img = octx.createImageData(grid.n_lon, mercH);
         const data = img.data;
         const span = (hm.vmax - hm.vmin) || 1e-6;
+
+        // Build fast lookup grid [r][c] for exact Mercator Y resampling (zero slice seams)
+        const valGrid = new Float64Array(grid.n_lat * grid.n_lon);
+        valGrid.fill(NaN);
         for (let k = 0; k < grid.valid_flat.length; k++) {
           const val = vec[k];
-          if (val === null || val === undefined || !Number.isFinite(val)) continue;
-          const flat = grid.valid_flat[k];
-          const r = Math.floor(flat / grid.n_lon);
-          const c = flat % grid.n_lon;
-          const imgY = (grid.n_lat - 1) - r;
-          const pOff = (imgY * grid.n_lon + c) * 4;
-          const t = (val - hm.vmin) / span;
-          const rgb = sampleCmap(hm.cmap, t);
-          data[pOff] = rgb[0];
-          data[pOff + 1] = rgb[1];
-          data[pOff + 2] = rgb[2];
-          data[pOff + 3] = 235;
+          if (val !== null && val !== undefined && Number.isFinite(val)) {
+            valGrid[grid.valid_flat[k]] = val;
+          }
+        }
+
+        const mTop = mercYDeg(REGION.latMax + 0.125);
+        const mBot = mercYDeg(REGION.latMin - 0.125);
+        const mSpan = mTop - mBot;
+
+        for (let py = 0; py < mercH; py++) {
+          const fracY = (py + 0.5) / mercH;
+          const mCur = mTop - fracY * mSpan;
+          const latCur = invMercYDeg(mCur);
+          const rf = (latCur - REGION.latMin) / 0.25;
+          const r0 = Math.max(0, Math.min(grid.n_lat - 1, Math.floor(rf)));
+          const r1 = Math.max(0, Math.min(grid.n_lat - 1, r0 + 1));
+          const wr = Math.max(0, Math.min(1, rf - r0));
+
+          for (let c = 0; c < grid.n_lon; c++) {
+            const v0 = valGrid[r0 * grid.n_lon + c];
+            const v1 = valGrid[r1 * grid.n_lon + c];
+            let val = NaN;
+            if (Number.isFinite(v0) && Number.isFinite(v1)) {
+              val = v0 * (1 - wr) + v1 * wr;
+            } else if (Number.isFinite(v0) && wr < 0.5) {
+              val = v0;
+            } else if (Number.isFinite(v1) && wr >= 0.5) {
+              val = v1;
+            }
+            if (!Number.isFinite(val)) continue;
+            const pOff = (py * grid.n_lon + c) * 4;
+            const t = (val - hm.vmin) / span;
+            const rgb = sampleCmap(hm.cmap, t);
+            data[pOff] = rgb[0];
+            data[pOff + 1] = rgb[1];
+            data[pOff + 2] = rgb[2];
+            data[pOff + 3] = 240;
+          }
         }
         octx.putImageData(img, 0, 0);
+        const xL = projectGeo(REGION.lonMin - 0.125, REGION.centerLat || 15.0, geom).x;
+        const xR = projectGeo(REGION.lonMax + 0.125, REGION.centerLat || 15.0, geom).x;
+        const yTop = projectGeo(77.5, REGION.latMax + 0.125, geom).y;
+        const yBot = projectGeo(77.5, REGION.latMin - 0.125, geom).y;
         ctx.save();
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(offscreenHeatmap, bTL.x, bTL.y, bBR.x - bTL.x, bBR.y - bTL.y);
+        ctx.globalAlpha = hasSatellite ? 0.72 : 1.0;
+        ctx.drawImage(offscreenHeatmap, xL, yTop, xR - xL, yBot - yTop);
         ctx.restore();
       }
     }
 
     ctx.save();
-    ctx.strokeStyle = cMuted;
-    ctx.globalAlpha = 0.4;
+    ctx.strokeStyle = hasSatellite ? "rgba(255, 255, 255, 0.45)" : cMuted;
+    ctx.globalAlpha = 0.65;
     ctx.setLineDash([4, 4]);
     ctx.lineWidth = 1;
     ctx.strokeRect(bTL.x, bTL.y, bBR.x - bTL.x, bBR.y - bTL.y);
@@ -822,7 +933,7 @@
       const gLats = gridPts.lats;
       const gLons = gridPts.lons;
       const dotSize = mapState.zoom >= 3 ? 2.5 : 1.75;
-      ctx.fillStyle = cOceanDot;
+      ctx.fillStyle = hasSatellite ? "rgba(255, 255, 255, 0.45)" : cOceanDot;
       for (let i = 0; i < gLats.length; i++) {
         const pt = projectGeo(gLons[i], gLats[i], geom);
         if (pt.x >= MAP_PAD.l && pt.x <= geom.W - MAP_PAD.r && pt.y >= MAP_PAD.t && pt.y <= geom.H - MAP_PAD.b) {
@@ -831,46 +942,28 @@
       }
     }
 
-    // Coastal Shelf Bathymetry Aura (5-50m shelf fringe)
-    ctx.save();
-    ctx.strokeStyle = isDark ? "rgba(45, 212, 191, 0.20)" : "rgba(14, 165, 233, 0.22)";
-    ctx.lineWidth = 10;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    drawPoly(ctx, INDIA_COAST_POLY, geom);
-    ctx.stroke();
-    ctx.strokeStyle = isDark ? "rgba(56, 189, 248, 0.12)" : "rgba(14, 165, 233, 0.12)";
-    ctx.lineWidth = 20;
-    drawPoly(ctx, INDIA_COAST_POLY, geom);
-    ctx.stroke();
-    ctx.restore();
+    // Draw vector land polygons ONLY when Satellite HD Leaflet is not present
+    if (!hasSatellite) {
+      ctx.save();
+      ctx.strokeStyle = isDark ? "rgba(45, 212, 191, 0.20)" : "rgba(14, 165, 233, 0.22)";
+      ctx.lineWidth = 10;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      drawPoly(ctx, INDIA_COAST_POLY, geom);
+      ctx.stroke();
+      ctx.restore();
 
-    // Land polygons
-    ctx.fillStyle = cLand;
-    ctx.strokeStyle = cLandStroke;
-    ctx.lineWidth = 1.5;
-    drawPoly(ctx, INDIA_COAST_POLY, geom);
-    ctx.fill();
-    ctx.stroke();
+      ctx.fillStyle = cLand;
+      ctx.strokeStyle = cLandStroke;
+      ctx.lineWidth = 1.5;
+      drawPoly(ctx, INDIA_COAST_POLY, geom);
+      ctx.fill();
+      ctx.stroke();
 
-    drawPoly(ctx, SRI_LANKA_POLY, geom);
-    ctx.fill();
-    ctx.stroke();
-
-    // Geographic context labels
-    ctx.save();
-    ctx.font = "600 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillStyle = cMuted;
-    ctx.globalAlpha = 0.72;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    const lblArabian = projectGeo(69.5, 14.5, geom);
-    const lblBay = projectGeo(85.8, 14.5, geom);
-    const lblIndia = projectGeo(78.2, 20.8, geom);
-    ctx.fillText("Arabian Sea", lblArabian.x, lblArabian.y);
-    ctx.fillText("Bay of Bengal", lblBay.x, lblBay.y);
-    ctx.fillText("INDIA", lblIndia.x, lblIndia.y);
-    ctx.restore();
+      drawPoly(ctx, SRI_LANKA_POLY, geom);
+      ctx.fill();
+      ctx.stroke();
+    }
 
     // Query markers
     let enteredInfo = null;
@@ -1033,36 +1126,37 @@
 
     ctx.restore(); // end plot clip
 
-    // Plot border frame
-    ctx.strokeStyle = cBorder;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(MAP_PAD.l, MAP_PAD.t, geom.cw, geom.ch);
+    // Crisp edge coordinate ticks (offset nicely away from left HUD / bottom cards)
+    ctx.save();
+    ctx.font = "600 11px Fira Code, ui-monospace, monospace";
+    ctx.fillStyle = hasSatellite ? "rgba(241, 245, 249, 0.85)" : cMuted;
+    if (hasSatellite) {
+      ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+      ctx.shadowBlur = 4;
+    }
 
-    // Axis ticks (>= 12px)
-    ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-    ctx.fillStyle = cMuted;
-
-    ctx.textAlign = "right";
+    ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     for (let la = latStart; la <= latEnd; la += step) {
       const p = projectGeo(REGION.lonMin, la, geom);
-      if (p.y >= MAP_PAD.t + 6 && p.y <= geom.H - MAP_PAD.b - 6) {
+      if (p.y >= 24 && p.y <= geom.H - 64) {
         const lbl = `${Math.abs(la)}°${la >= 0 ? "N" : "S"}`;
-        ctx.fillText(lbl, MAP_PAD.l - 6, p.y);
+        ctx.fillText(lbl, 10, p.y);
       }
     }
 
     ctx.textAlign = "center";
-    ctx.textBaseline = "top";
+    ctx.textBaseline = "bottom";
     let lastTickX = -999;
     for (let lo = lonStart; lo <= lonEnd; lo += step) {
       const p = projectGeo(lo, REGION.latMin, geom);
-      if (p.x >= MAP_PAD.l + 18 && p.x <= geom.W - MAP_PAD.r - 18 && p.x - lastTickX >= 44) {
+      if (p.x >= 260 && p.x <= geom.W - 260 && p.x - lastTickX >= 68) {
         const lbl = `${Math.abs(lo)}°${lo >= 0 ? "E" : "W"}`;
-        ctx.fillText(lbl, p.x, geom.H - MAP_PAD.b + 8);
+        ctx.fillText(lbl, p.x, geom.H - 58);
         lastTickX = p.x;
       }
     }
+    ctx.restore();
 
     mapState.drawCount += 1;
     publishMapState(canvas, geom, enteredInfo, snappedInfo, isDark);
@@ -1808,14 +1902,16 @@
         mapState.drag.movedPx = Math.max(mapState.drag.movedPx, Math.hypot(dx, dy));
         if (mapState.drag.movedPx > 4) {
           mapState.centerLon = clamp(
-            mapState.drag.startCenterLon - dx / (COS_REF * geom.scale),
+            mapState.drag.startCenterLon - dx / geom.scale,
             REGION.lonMin,
             REGION.lonMax
           );
-          mapState.centerLat = clamp(
-            mapState.drag.startCenterLat + dy / geom.scale,
-            REGION.latMin,
-            REGION.latMax
+          mapState.centerLat = invMercYDeg(
+            clamp(
+              mercYDeg(mapState.drag.startCenterLat) + dy / geom.scale,
+              mercYDeg(REGION.latMin),
+              mercYDeg(REGION.latMax)
+            )
           );
           drawLookupMap();
         }
@@ -1883,10 +1979,10 @@
           mapState.centerLat = DEFAULT_VIEW.centerLat;
         } else {
           const newScale = geom.baseScale * nextZoom;
-          const nextLon = anchor.lon - (mx - geom.cx) / (COS_REF * newScale);
-          const nextLat = anchor.lat + (my - geom.cy) / newScale;
+          const nextLon = anchor.lon - (mx - geom.cx) / newScale;
+          const nextMercY = mercYDeg(anchor.lat) + (my - geom.cy) / newScale;
           mapState.centerLon = clamp(nextLon, REGION.lonMin, REGION.lonMax);
-          mapState.centerLat = clamp(nextLat, REGION.latMin, REGION.latMax);
+          mapState.centerLat = invMercYDeg(clamp(nextMercY, mercYDeg(REGION.latMin), mercYDeg(REGION.latMax)));
         }
         drawLookupMap();
       },
@@ -2067,6 +2163,15 @@
       hmToggle.addEventListener("change", () => {
         uiState.showHeatmap = Boolean(hmToggle.checked);
         drawLookupMap();
+      });
+    }
+
+    const lblToggle = document.getElementById("lookupLabelsToggle");
+    if (lblToggle) {
+      lblToggle.checked = uiState.showLabels;
+      lblToggle.addEventListener("change", () => {
+        uiState.showLabels = Boolean(lblToggle.checked);
+        syncLookupSatelliteLabels();
       });
     }
 

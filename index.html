@@ -280,12 +280,24 @@
       overflow: hidden;
       background: var(--map-ocean);
     }
+    #lookupSatelliteMap {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+      background: var(--map-ocean);
+    }
     #lookupMapCanvas {
+      position: relative;
+      z-index: 5;
       width: 100%;
       height: 100%;
       display: block;
       cursor: crosshair;
       touch-action: none;
+      background: transparent;
     }
 
     /* Floating Left Controls Card (Windy / Copernicus Style) */
@@ -378,9 +390,10 @@
 
     .hud-map-tools {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 6px 8px;
       padding-top: 8px;
       border-top: 1px solid var(--border);
       font-size: 0.76rem;
@@ -388,7 +401,8 @@
     .hud-tool-group {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
+      flex-wrap: wrap;
     }
     .lookup-grid-toggle {
       display: inline-flex;
@@ -1165,11 +1179,15 @@
                 <label class="lookup-grid-toggle">
                   <input id="lookupGridToggle" type="checkbox" /> Grid
                 </label>
+                <label class="lookup-grid-toggle">
+                  <input id="lookupLabelsToggle" type="checkbox" checked /> Labels
+                </label>
               </div>
             </div>
           </div>
 
-          <!-- Central Map Canvas -->
+          <!-- Satellite HD Basemap + Synchronized Heatmap/Marker Overlay Canvas -->
+          <div id="lookupSatelliteMap"></div>
           <canvas id="lookupMapCanvas" data-testid="lookup-map"></canvas>
 
           <!-- Copernicus 4D Interactive Timeline Player (Bottom Center) -->
